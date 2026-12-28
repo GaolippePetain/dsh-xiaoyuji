@@ -168,7 +168,8 @@ select,#threshold{min-width:0;width:78px;cursor:text}
 #prefs header{position:sticky;top:-14px;z-index:1;background:white;padding:10px 0 8px;margin:-10px 0 4px}
 .action.primary,.action[aria-pressed=true]{background:#365ed5;color:white}
 .action.primary:hover,.action[aria-pressed=true]:hover{background:#234dbd}
-#mapping select{width:150px;font:inherit;font-size:13px;cursor:pointer;color:#244587;border:1px solid #d3dff4;border-radius:9px;padding:6px;background:#f6f9ff}
+#mapping select,#frameRate{width:150px;font:inherit;font-size:13px;cursor:pointer;color:#244587;border:1px solid #d3dff4;border-radius:9px;padding:6px;background:#f6f9ff}
+#frameRate{max-width:65%}
 #lockInfo{margin:1px 0 11px;text-align:left!important}
 #lockRow{font-size:13px}
 #art{width:min(322px,calc(100vw - 14px))}

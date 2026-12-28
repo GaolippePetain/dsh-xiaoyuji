@@ -81,7 +81,10 @@ function startFish(){
           '<label id="railRow" hidden><span>静图松手后贴边</span><input id="rail" type="checkbox"></label>'+
           '<label id="flipRow" hidden><span>静图换边自动翻转</span><input id="flip" type="checkbox"></label>'+
           '<div id="loadHint" role="status" hidden></div>'+
-          '<div id="frameStats" class="caption" hidden title="按最近一秒的模型绘制次数估算。行走值保留到下次散步更新。"></div>'+
+          '<div id="framePrefs"><label><span>桌宠帧率</span><select id="frameRate" aria-describedby="frameStats frameHint">'+
+            '<option value="30">30 帧/秒</option><option value="60" selected>60 帧/秒（默认）</option>'+
+            '<option value="120">120 帧/秒</option><option value="screen">跟随屏幕刷新率</option></select></label>'+
+            '<div id="frameStats" class="caption"></div><div id="frameHint" class="caption" hidden>系统已减少动态效果，帧率仍按所选档位。</div></div>'+
           '<input type="file" accept=".vrm" id="modelFile" hidden>'+
           '<button class="action" id="chooseModel" hidden>选择小鱼机的 .vrm 文件</button>'+
           '<button class="action" id="forgetModel" hidden>移除本机保存的 3D 副本</button>'+
@@ -156,18 +159,18 @@ function startFish(){
   sizer.id='sizer';sizer.inert=true;sizer.hidden=true
   $('sea').append(sizer)
   let sizeTimer=0
-  let canvas=pet.querySelector('canvas'),fish=createFish(canvas,layers)
   const limit=(v,l,r)=>Math.max(l,Math.min(r,v))
   const key=demo?'xyj-sample-1':'xyj-settings-1'
   const defaults={single:'balance',double:'dance',hold:'stretch',right:'quick',rub:'pat'}
   const cfg={x:1,y:1,size:100,cardSize:82,typing:false,typingV2:true,chatty:true,snap:true,mini:false,three:false,board:false,beep:true,volume:46,doneSound:true,lowSound:false,styleThink:true,thinkPet:true,fast:true,autowalk:true,alertOn:true,threshold:5,...defaults}
   Object.assign(cfg,{paper:'thought-frame',rail:true,flip:true,previousTap:'zone',symbols:true,replyMood:false,fontChoice:'',phraseEdits:{},donePopup:'both',skin:'board',miniIcon:'head1',thinkArt:'model',spring:100,shape:'bubble',keep:false,idleChat:true,stickers:true,
-    faces:{},tideX:0,tideY:0,bubbleX:0,bubbleY:0,boardX:0,boardY:0,
+    frameRate:60,faces:{},tideX:0,tideY:0,bubbleX:0,bubbleY:0,boardX:0,boardY:0,
     bubble67:true,strokeWidth:3,strokeColor:initialStroke,zoomSign:false,immersion:false,thinkSticker:true,thoughtSize:100,signTap:'talk',previousSignTap:'talk',squeezeVolume:-1,finishVolume:-1,lowVolume:-1})
   if(demo) Object.assign(cfg,{x:innerWidth>650 ? .88 : .63,y:.81,size:120,shape:'bubble',cardSize:82})
   try {
     const saved=demo ? null : JSON.parse(localStorage.getItem(key))
     for(const k of Object.keys(cfg)) if(typeof cfg[k]===typeof saved?.[k]) cfg[k]=saved[k]
+    cfg.frameRate=normalizeFrameRate(saved?.frameRate)
     if(saved&&!saved.bubble67){
       if(saved.skin==='ponder')cfg.skin='ponder-pet'
       if(!saved.paper||saved.paper==='clear'){cfg.shape='bubble';cfg.paper='thought-frame'}
@@ -177,6 +180,7 @@ function startFish(){
     if(saved?.typingV2!==true){cfg.typing=false;cfg.typingV2=true}
     if(saved?.idleChat===undefined&&saved?.chatty===false)cfg.idleChat=false
   }catch{}
+  let canvas=pet.querySelector('canvas'),fish=createFish(canvas,layers,{frameRate:cfg.frameRate})
   cfg.size=limit(cfg.size,65,155)
   cfg.cardSize=limit(Math.round(cfg.cardSize),0,160)
   // Keep small type, artwork and the connector in the same coordinate
@@ -257,15 +261,26 @@ function startFish(){
     $('chooseModel').hidden=!choose
     if(mode==='prefs')align(panel)
   }
+  $('frameRate').value=String(cfg.frameRate)
+  $('frameRate').onchange=e=>{
+    cfg.frameRate=normalizeFrameRate(e.target.value==='screen'?'screen':Number(e.target.value))
+    fish.setFrameRate?.(cfg.frameRate)
+    save()
+    frameStats()
+  }
   function frameStats(){
-    const el=$('frameStats')
-    el.hidden=!using3D
-    if(!using3D)return
-    const {backend,fps,walk}=fish.stats
-    const desc=backend+' · 当前 '+(fps||'…')+' 帧/秒'+(walk?' · 行走 '+walk+' 帧/秒':'')
+    $('framePrefs').hidden=board
+    $('frameRate').disabled=switching
+    if(board)return
+    const el=$('frameStats'),hint=$('frameHint')
+    const {backend,fps,walk,windowFps,history:h}=fish.stats
+    const showWindow=windowFps && (cfg.frameRate==='screen'||windowFps<cfg.frameRate*.95)
+    const extra=showWindow?' · 窗口约 '+windowFps+' 帧/秒':walk?' · 行走 '+walk+' 帧/秒':''
+    const desc=backend+' · 当前 '+(fps||'…')+' 帧/秒'+extra
     if(el.textContent!==desc)el.textContent=desc
-    const h=fish.stats.history
-    if(h.length)el.title='最近 '+h.length+' 秒行走绘制平均 '+Math.round(h.reduce((a,b)=>a+b,0)/h.length)+' 帧/秒，范围 '+Math.min(...h)+'–'+Math.max(...h)
+    const explain=showWindow?'窗口每秒提供约 '+windowFps+' 次绘制机会。':'按最近一秒的实际绘制次数估算。'
+    el.title=explain+(h.length?'最近 '+h.length+' 秒行走绘制平均 '+Math.round(h.reduce((a,b)=>a+b,0)/h.length)+' 帧/秒，范围 '+Math.min(...h)+'–'+Math.max(...h):'')
+    hint.hidden=!reduced.matches
   }
   // Short-lived stylesheet only. The wallpaper manager's preferences are never edited.
   const light=document.createElement('style')
@@ -295,7 +310,7 @@ function startFish(){
     $('perfOpts').hidden=!using3D
     $('symbolPrefs').hidden=!using3D
     $('autowalk').parentElement.hidden=board
-    $('walkHelp').textContent=board?((cfg.rail?'按住自由拖动，松手贴到较近的一侧。':'松手后停在原地。')+(signView()?'举牌单击可单独设置，点 ¥ 查看详情。':'')):using3D?'会自己散步、坐下休息和歪头。靠近时停步。':'会自己歪头和伸懒腰。思考时头顶有泡泡转圈。'
+    $('walkHelp').textContent=board?((cfg.rail?'按住自由拖动，松手贴到较近的一侧。':'松手后停在原地。')+(signView()?'举牌单击可单独设置，点 ¥ 查看详情。':'')):reduced.matches?'系统已减少动态效果，自主活动暂时停用。':using3D?'会自己散步、坐下休息和歪头。靠近时停步。':'会自己歪头和伸懒腰。思考时头顶有泡泡转圈。'
     $('twoD').setAttribute('aria-pressed',String(!using3D&&!board))
     $('staticD').setAttribute('aria-pressed',String(board))
     $('threeD').setAttribute('aria-pressed',String(using3D))
@@ -317,7 +332,8 @@ function startFish(){
       if(use3d)await getModel(file)
       const fresh=canvas.cloneNode(false)
       fresh.width=480;fresh.height=600
-      engine=use3d?viewer.create(fresh,modelData):useBoard?createBoard(fresh,layers[skin],{get spring(){return cfg.spring},skin,cloud:layers['ponder-cloud']}):createFish(fresh,layers)
+      const timing={frameRate:cfg.frameRate}
+      engine=use3d?viewer.create(fresh,modelData,timing):useBoard?createBoard(fresh,layers[skin],{get spring(){return cfg.spring},skin,cloud:layers['ponder-cloud']}):createFish(fresh,layers,timing)
       engine.setSymbols?.(cfg.symbols)
       await engine.ready
       if(disposed){engine.destroy();return}
@@ -1600,6 +1616,7 @@ function startFish(){
   const lifetime=new AbortController(),signal=lifetime.signal
   const on=(el,name,fn,capture=false)=>el.addEventListener(name,fn,{signal,capture,passive:true})
   on(window,'resize',layout)
+  on(reduced,'change',reflect)
   on(pet,'focusin',wake)
   on(pet,'pointerenter',wake)
   on(window,'blur',()=>{if(pos)finish({pointerId:pos.id},true)})

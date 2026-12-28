@@ -377,7 +377,9 @@ function software(canvas,model,bitmap){
   return {software:true,render,destroy(){dst.clearRect(0,0,canvas.width,canvas.height)}}
 }
 
-function createFish3D(canvas,buffer,{mini=false}={}){
+function createFish3D(canvas,buffer,{mini=false,frameRate}={}){
+  const pacer=createFramePacer(frameRate)
+  const {stats}=pacer
   // The small inline viewer uses the same rig, morphs and texture. If the
   // main model is already visible, mirrorTo reuses its rendered frame instead.
   let thinking=mini,interruptUntil=-10,mirror=null,mirrorAt=-10
@@ -413,10 +415,9 @@ function createFish3D(canvas,buffer,{mini=false}={}){
     mirrorAt=-10
   }
   // phase is supplied by the host so the shoes advance with the widget.
-  let gait='stand',phase=0,pace=0,changed=0,tiltSide=1
+  let gait='stand',phase=0,pace=0,tiltSide=1
   function petPose(state,angle=0,speed=1){
     if(state!==gait){
-      changed=now()
       if(state==='tilt')tiltSide=gx<-.08?-1:gx>.08?1:-tiltSide
       gait=state
     }
@@ -434,9 +435,9 @@ function createFish3D(canvas,buffer,{mini=false}={}){
     return [hip,knee,pitch-hip-knee]
   }
   let dead=false,engine=null,pose,request=0,born=now(),prev=0
-  let resizeObserver,visible=true,cssHeight=0,scale=0,refresh=1000/60,previousTick=0,looking=-10
+  let resizeObserver,visible=true,cssHeight=0,scale=0
   let last=born-10,lastDrag=-10,kind='idle',held=false,sleeping=false,blinkAt=born+4.2
-  let gx=0,gy=0,dx=0,dy=0,keyAt=-10,typingAt=-10,side=1,eyesAt=-10,expression=''
+  let gx=0,gy=0,dx=0,dy=0,keyAt=-10,side=1,eyesAt=-10,expression=''
   const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)')
   const springs=Object.create(null)
   let dt=1/60
@@ -450,7 +451,6 @@ function createFish3D(canvas,buffer,{mini=false}={}){
     return q.x
   }
   function look(x,y){
-    if(abs(gx-x)+abs(gy-y)>.001)looking=now()
     gx=bound(Number(x)||0,-1,1);gy=bound(Number(y)||0,-1,1)
   }
   function drag(vx,vy){
@@ -462,7 +462,6 @@ function createFish3D(canvas,buffer,{mini=false}={}){
     if(!symbols&&!manual&&['loading','sweat','surprise'].includes(action))return
     if(action==='type'){
       if(thinking||retained||held||t-eyesAt<2)return
-      if(t-keyAt>.92)typingAt=t
       keyAt=t
       sleeping=false;return
     }
@@ -661,36 +660,19 @@ function createFish3D(canvas,buffer,{mini=false}={}){
       mirror.drawImage(canvas,0,0,width,height)
     }
   }
-  // Only count frames submitted by this canvas. No GPU readbacks or saved telemetry.
-  const stats={backend:'',fps:0,walk:0,history:[]}
-  let sampledAt=0,frames=0,walkingSince=0,walkFrames=0
-  function sample(ms){
-    if(!sampledAt){sampledAt=ms;frames=0}
-    else frames++
-    if(ms-sampledAt>=1000){
-      stats.fps=Math.round(1000*frames/(ms-sampledAt));sampledAt=ms;frames=0
-    }
-    if(gait!=='walk'){walkingSince=0;return}
-    if(!walkingSince){walkingSince=ms;walkFrames=0}
-    else walkFrames++
-    if(ms-walkingSince>=1000){
-      stats.walk=Math.round(1000*walkFrames/(ms-walkingSince));walkingSince=ms;walkFrames=0
-      stats.history.push(stats.walk)
-      if(stats.history.length>12)stats.history.shift()
-    }
-  }
   let paused=false
   function setPaused(value){
     if(!mini||paused===value)return
     paused=value
     if(engine)visibility()
   }
-  const api={ready:null,react,look,drag,petPose,setThinking,setSymbols,setHeldAction,mirrorTo,setPaused,destroy,onBeforeFrame:null,stats}
+  const api={ready:null,react,look,drag,petPose,setThinking,setSymbols,setHeldAction,mirrorTo,setPaused,destroy,onBeforeFrame:null,setFrameRate:pacer.set,stats}
   function visibility(){
     if(dead)return
     if(paused||!visible||document.hidden){
       cancelAnimationFrame(request)
-      request=previousTick=sampledAt=walkingSince=stats.fps=0
+      request=0
+      pacer.reset()
     }else if(!request)request=requestAnimationFrame(frame)
   }
   function size(){
@@ -709,18 +691,9 @@ function createFish3D(canvas,buffer,{mini=false}={}){
     request=0
     visibility()
     if(!first&&!request)return
-    // Render on a whole number of display refreshes. The old 48 Hz gate
-    // admitted only every other frame on 60 Hz screens. Track fast refresh
-    // panels, ignoring isolated dropped callbacks and long background gaps.
-    const gap=ms-previousTick
-    if(previousTick&&gap>2&&gap<25)refresh+=bound(gap-refresh,-12,2)*.10
-    previousTick=ms
+    if(!pacer.due(ms,mini?20:Infinity))return
     const time=ms*.001
-    const busy=held||time-last<2||(kind==='dance'&&(retained==='dance'||time-last<5.2))||kind==='hold'||time-typingAt<.35||
-      gait==='walk'||time-changed<1||time-looking<.55||time-eyesAt<2.1||abs(time-blinkAt-.08)<.13
-    const hz=reduced?.matches?10:mini?20:busy?(engine.software?30:120):sleeping?12:engine.software?20:60
     if(!first){
-      if(ms-prev*1000<1000/hz-.47*refresh)return
       if(!resizeObserver&&!canvas.offsetWidth)return
       if(!mini&&cssHeight&&scale!==(window.devicePixelRatio||1))size()
       api.onBeforeFrame?.(ms)
@@ -729,7 +702,7 @@ function createFish3D(canvas,buffer,{mini=false}={}){
     dt=first ? .016 : bound(time-prev,.001,.083)
     prev=time
     update(time)
-    if(request)sample(ms)
+    if(request)pacer.sample(ms,gait==='walk')
   }
   const ready=(async()=>{
     const model=parse(buffer);buffer=null

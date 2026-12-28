@@ -4,6 +4,8 @@
 function createFish(canvas, assets, options) {
   'use strict';
   const mini=options?.mini===true;
+  const pacer=createFramePacer(options?.frameRate);
+  pacer.stats.backend='2D 原画';
   const ctx = canvas.getContext('2d');
   const parts = Object.create(null);
   // The task portrait only needs the seated body, open eyes and blink.
@@ -29,12 +31,13 @@ function createFish(canvas, assets, options) {
   function setPaused(value){
     if(!mini||stopped||value===paused)return;
     paused=value;
+    pacer.reset();
     if(paused){cancelAnimationFrame(request);request=0;}
     else if(prev&&!request)request=requestAnimationFrame(frame);
   }
   let action = 'idle', asleep = false, held = false, lastDrag = -100;
   let gazeX=0, gazeY=0, vx=0, vy=0, side=1, blinkAt=born+rig.blink;
-  let lastKey=-100, typingAt=-100, fastUntil=-100, pressedAt=-100;
+  let lastKey=-100, fastUntil=-100, pressedAt=-100;
   let pose='stand', poseSide=-1, posePhase=0, posePace=1, poseAt=born;
   let thinking=false, taskThinking=false, retained='', thoughtAt=born, thoughtSide=1, previewUntil=-100;
   let atoms=[];
@@ -99,7 +102,6 @@ function createFish(canvas, assets, options) {
     const now=time();
     if (kind==='type') {
       if (thinking || held || retained) return;
-      if (now-lastKey>.92) typingAt=now;
       lastKey=now;
       if (asleep) action='idle';
       asleep=false;
@@ -262,15 +264,17 @@ function createFish(canvas, assets, options) {
   }
   function frame(ms,first) {
     if (stopped || (paused&&!first)) return;
+    request=paused?0:requestAnimationFrame(frame);
+    if (!pacer.due(ms,mini?20:Infinity)) return;
+    if (!canvas.width || !canvas.height || (!first && (document.hidden || !canvas.offsetWidth))) {
+      pacer.reset();
+      return;
+    }
     const now=ms/1000, t=max(0,now-lastAction), keyTime=max(0,now-lastKey);
     const dancing=retained==='dance' || action==='dance' && t<3.6;
-    const active=held || dancing || action==='hold' || t<1.75 || now-typingAt<.35;
-    const reduced=!!motion.matches, rate=reduced?10:mini?20:active?60:asleep?12:thinking||keyTime<1.15?30:24;
-    if (!first && now-prev < 1/rate-.001) {request=requestAnimationFrame(frame);return;}
+    const reduced=!!motion.matches;
     const dt=first?.016:clamp(now-prev,0,.08);
     prev=now;
-    request=paused?0:requestAnimationFrame(frame);
-    if (!canvas.width || !canvas.height || (!first && !canvas.offsetWidth)) return;
     const age=now-born, m=reduced?0:1, a=age*m;
     if (previewUntil>0 && now>=previewUntil) {previewUntil=-100;updateThinking();}
     const impulse=(name,peak,end) => m*(action===name ? pulse(t,peak,end) : 0);
@@ -431,6 +435,7 @@ function createFish(canvas, assets, options) {
     if (!held && !reduced) effects(action,t,age,1);
     if (pondering) loading(m*max(0,now-thoughtAt),reduced?1:smooth((now-thoughtAt)/.15));
     ctx.setTransform(1,0,0,1,0,0);
+    pacer.sample(ms);
   }
   const ready=Promise.all(ids.map(id=>new Promise((resolve,reject)=>{
     const image=new Image();
@@ -442,6 +447,6 @@ function createFish(canvas, assets, options) {
     born=time();blinkAt=born+rig.blink;
     frame(born*1000,true);
   });
-  return {ready,react,look,petPose,setThinking,setHeldAction,drag,hit,setPaused,destroy};
+  return {ready,react,look,petPose,setThinking,setHeldAction,drag,hit,setPaused,destroy,setFrameRate:pacer.set,stats:pacer.stats};
 }
 
