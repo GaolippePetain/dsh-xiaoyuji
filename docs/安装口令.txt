@@ -1,6 +1,6 @@
-请在当前 DeepSeek Harness 桌面配置中安装并启用小鱼机 6.14.0。
+请在当前 DeepSeek Harness 桌面配置中安装并启用小鱼机 6.15.0。
 用 plugin_manager 的 list_bundles 检查是否已有 dsh-xiaoyuji 或旧版 dsh-xiaoyu。
 如已安装，报告版本和启用状态，不覆盖、不重复安装。
 如未安装，用 install_bundle，设置 enabled 为 true，target 使用下一行的完整地址。
-github:GaolippePetain/dsh-xiaoyuji#4375393babc2613ec1c6a23be053aac12cb165f4
+https://raw.githubusercontent.com/GaolippePetain/dsh-xiaoyuji/v6.15.0/downloads/dsh-xiaoyuji-6.15.0.tgz
 保留其他插件和配置，不批准额外构建脚本。完成后核对版本、启用状态和是否需重启。

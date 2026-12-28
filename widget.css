@@ -338,3 +338,21 @@ select,#threshold{min-width:0;width:78px;cursor:text}
 #pet.immersed #hit{scale:.68;transform-origin:50% 100%}
 #pet.immersed.board:has(>canvas[data-cropped]) #hit{transform-origin:100% 100%}
 #pet.immersed.board.left:has(>canvas[data-cropped]) #hit{transform-origin:0 100%}
+
+/* Touch layouts share the same art and controls. --xy-room excludes the
+   WebView insets and the on-screen keyboard. */
+:host([data-touch]) #pet #dock{top:var(--dock-y,0);gap:4px}
+:host([data-touch]) #pet:not(.mini,.moving,.immersed) #dock,
+:host([data-touch]) #pet:not(.mini,.moving,.immersed) #dock button{opacity:1;visibility:visible;pointer-events:auto}
+:host([data-touch]) #dock button{width:var(--xy-key);height:var(--xy-key);transform:none}
+:host([data-touch]) #pet:not(.dockLeft) #dock{left:min(94%,calc(50vw - 39px + 50%))}
+:host([data-touch]) #pet.dockLeft #dock{right:min(94%,calc(50vw - 39px + 50%))}
+:host([data-touch]) #panel .sheet{max-height:min(660px,var(--xy-room));overscroll-behavior:contain}
+:host([data-touch]) #panel .sheet header .icon{width:32px;height:32px}
+:host([data-touch]) #panel .sheet :is(.action,.switch button){min-height:36px}
+:host([data-touch]) #panel .sheet label{min-height:38px}
+:host([data-touch]) #panel .sheet input[type=range]{height:32px;touch-action:none}
+:host([data-touch]) #panel .sheet input[type=checkbox]{width:20px;height:20px}
+:host([data-touch]) #think[data-shape=board]{max-width:calc(var(--xy-room) * .766)}
+:host([data-touch]) #think[data-shape=tide]{max-width:calc(var(--xy-room) * 1.48)}
+:host([data-touch]) #think[data-shape=bubble]{max-width:var(--xy-room)}

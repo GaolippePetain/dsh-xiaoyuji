@@ -6,47 +6,51 @@
 >
 > 小鱼机的角色设定、原画和 3D 模型均来自未腐化 UNROT 老师。**本插件已获老师认可，老师同意将原画、角色台词和原版 VRM 模型随本插件一同发布。** 本次许可仅限本插件，原角色包台词署名 DeepSeek。
 
-**v6.14.0**　·　[安装口令](#安装口令)　·　[三种形态](#三种形态)　·　[查余额](#查余额)　·　[陪你等回复](#陪你等回复)　·　[使用说明](docs/使用说明.md)　·　[素材署名](CREDITS.md)
+**v6.15.0**　·　[电脑安装](#安装口令)　·　[安卓安装](#安卓安装)　·　[三种形态](#三种形态)　·　[查余额](#查余额)　·　[陪你等回复](#陪你等回复)　·　[使用说明](docs/使用说明.md)　·　[素材署名](CREDITS.md)
 
-**新版可调桌宠帧率。** 点 **··· → 桌宠帧率**，可选 30、60、120 帧/秒或跟随屏幕刷新率。2D 和 3D 默认以 60 帧/秒为目标。系统开启「减少动态效果」时，桌宠会减少动作，帧率不再锁到 10 帧。
+**电脑和 Android 版 DSH Go 共用一个安装包。** [下载小鱼机 6.15.0（.tgz）](https://raw.githubusercontent.com/GaolippePetain/dsh-xiaoyuji/v6.15.0/downloads/dsh-xiaoyuji-6.15.0.tgz) · 无需安装 Git，保留原文件，无需解压。
+
+## 安装口令
+
+**电脑端免 Git 安装**　打开 DeepSeek Harness 的 **插件 → 添加插件**，把下面一整行粘进去，点 **安装 → 立即启用**。这条口令固定安装 6.15.0，仍需能连接 GitHub。
+
+```text
+https://raw.githubusercontent.com/GaolippePetain/dsh-xiaoyuji/v6.15.0/downloads/dsh-xiaoyuji-6.15.0.tgz
+```
+
+**连不上 GitHub？** 可以请朋友把上面的 `.tgz` 发给你。把文件保存在固定位置，在同一个输入框粘贴它在这台电脑上的完整路径，去掉首尾引号。看到 `ERR_PNPM_GIT_RESOLVE_FAILED` 时也可以用这个办法。
+
+<details>
+<summary><b>其他方式 · 让 Harness 助手安装，或使用 Git 短口令</b></summary>
+
+把下面这段发到桌面端对话框。助手需要联网和插件管理权限。
+
+```text
+请在当前 DeepSeek Harness 桌面配置中安装并启用小鱼机 6.15.0。
+用 plugin_manager 的 list_bundles 检查是否已有 dsh-xiaoyuji 或旧版 dsh-xiaoyu。
+如已安装，报告版本和启用状态，不覆盖、不重复安装。
+如未安装，用 install_bundle，设置 enabled 为 true，target 使用下一行的完整地址。
+https://raw.githubusercontent.com/GaolippePetain/dsh-xiaoyuji/v6.15.0/downloads/dsh-xiaoyuji-6.15.0.tgz
+保留其他插件和配置，不批准额外构建脚本。完成后核对版本、启用状态和是否需重启。
+```
+
+电脑有 Git 也可以在「添加插件」使用短口令 `github:GaolippePetain/dsh-xiaoyuji`，跟随仓库主分支。已安装的用户请看[升级说明](#升级说明)。
+
+</details>
+
+## 安卓安装
+
+1. [下载同一个 .tgz](https://raw.githubusercontent.com/GaolippePetain/dsh-xiaoyuji/v6.15.0/downloads/dsh-xiaoyuji-6.15.0.tgz)，在 DSH Go 连接 **Android 本机引擎**。
+2. 在 **设置 → 插件 → 已安装 → 从本地导入** 选择该文件，确认包名 `dsh-xiaoyuji` 后安装并启用。若提示重启，请等任务结束后重启引擎。
+3. 打开 **小鱼机 → App 内界面 → 聊天页浮层**，再回到聊天页。轻点查余额，按住拖动，点 **✦** 做动作，点 **···** 换形态。
+
+原生聊天浮层支持三种形态、余额查询、低余额提醒和互动。**思考栏、回复表情和任务完成提示** 请用 **设置 → 界面 → 网页**。没有浮层开关时也可以切到网页模式。仅适配 Android 本机引擎，不提供跨应用悬浮窗。iOS 和远程连接不支持这个本地导入流程。[手机使用说明](docs/使用说明.md) · [DSH Go 导入指南](https://github.com/ccch1mneyyy/dsh-Go/blob/main/docs/guide/zh/08-plugins.md)
+
+一次安装包含 2D 原画、3D 模型和 15 款静图。无需另装 BUG Clicker 或 MateEngine。
 
 ![小鱼机的三种形态，左为摸头的 2D 原画，中间是歪头的 3D 模型，右边是举牌静图。金额为示例](docs/hello.png)
 
 *文中的余额和用量均为演示数据。*
-
-## 安装口令
-
-在 **插件 → 添加插件** 中粘贴这一行，安装并启用最新版。
-
-```text
-github:GaolippePetain/dsh-xiaoyuji
-```
-
-**交给 Harness 助手安装 6.14.0** 时，复制下方整段发到桌面端对话框。助手需要联网和插件管理权限。如果出现授权提示，请核对来源后确认。
-
-```text
-请在当前 DeepSeek Harness 桌面配置中安装并启用小鱼机 6.14.0。
-用 plugin_manager 的 list_bundles 检查是否已有 dsh-xiaoyuji 或旧版 dsh-xiaoyu。
-如已安装，报告版本和启用状态，不覆盖、不重复安装。
-如未安装，用 install_bundle，设置 enabled 为 true，target 使用下一行的完整地址。
-github:GaolippePetain/dsh-xiaoyuji#4375393babc2613ec1c6a23be053aac12cb165f4
-保留其他插件和配置，不批准额外构建脚本。完成后核对版本、启用状态和是否需重启。
-```
-
-一次安装包含 2D 原画、3D 模型和 15 款静图。无需另装 BUG Clicker 或 MateEngine。安装成功后，回到聊天页右下角找小鱼机。
-
-<details>
-<summary><b>助手没有插件管理权限？展开查看手动安装方法</b></summary>
-
-在「插件 → 添加插件」中粘贴下面的地址可以固定安装 6.14.0。点「安装 → 立即启用」。也可以选择解压后包含 package.json 的目录。
-
-```text
-github:GaolippePetain/dsh-xiaoyuji#4375393babc2613ec1c6a23be053aac12cb165f4
-```
-
-如果没有出现，等当前任务结束后完全退出并重开 Harness。已安装旧版时请先看[升级说明](#升级说明)。
-
-</details>
 
 ## 三种形态
 
@@ -151,7 +155,8 @@ github:GaolippePetain/dsh-xiaoyuji#4375393babc2613ec1c6a23be053aac12cb165f4
 
 ## 运行范围与数据
 
-- 面向桌面聊天页。Windows **0.3.0-rc.5** 为实测环境。**0.4.0-rc.1** 仅核对过部分接口和页面结构。**0.2.2-rc.5** 缺少所需会话鉴权信息，暂不支持。后续版本的页面变化可能影响思考和任务提醒。
+- Windows **0.3.0-rc.5** 为实测环境。**0.4.0-rc.1** 仅核对过部分接口和页面结构。**0.2.2-rc.5** 缺少所需会话鉴权信息，暂不支持。后续版本的页面变化可能影响思考和任务提醒。
+- DSH Go 按 [聊天浮层接口](https://github.com/ccch1mneyyy/dsh-Go/blob/main/docs/plugins/web-panels.md) 适配。已用项目的网页桥接和浮层脚本进行触屏模拟测试，尚未在 Android 真机上验证。手机本地导入时请选择上面提供的 `.tgz`，不要选 GitHub 自动生成的源码压缩包。
 - 余额由宿主侧使用已配置的 DeepSeek 凭据查询。账本、自选图片、音频和字体留在本机。互动台词不额外调用模型。共享屏幕前可把举牌款收成头像，避免展示账户金额。
 - 「按回答内容换表情」默认关闭。开启后仅在本地对当前会话的最终回复开头做关键词匹配，不保存回复。连续打字跟随也默认关闭。
 - 3D 优先使用 WebGL 2，实际流畅度取决于设备、窗口负载和其他美化插件。

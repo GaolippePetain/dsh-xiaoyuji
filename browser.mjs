@@ -20,7 +20,7 @@ export function browserCode(demo=false) {
     'const viewer={},recordings='+JSON.stringify(recordings)+';',
     get('frame-rate.js').toString(),
     get('fish3d.js').toString().replace('window.XiaoYu3D=createFish3D','viewer.create=createFish3D'),
-    ...['rates.js','fish.js','routine.js','reminders.js','sounds.js','task-state.js','companions.js','model.js','typeface.js','phrases.js','wallet.js','widget.js'].map(f=>get(f).toString()),
+    ...['rates.js','fish.js','routine.js','reminders.js','sounds.js','task-state.js','companions.js','model.js','typeface.js','phrases.js','wallet.js','mobile.js','widget.js'].map(f=>get(f).toString()),
     '})();'
   ].join('\n')
 }

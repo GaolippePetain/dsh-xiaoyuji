@@ -3,6 +3,7 @@ node_modules/
 Thumbs.db
 .DS_Store
 *.tgz
+!downloads/dsh-xiaoyuji-*.tgz
 *.zip
 *.log
 ledger.json

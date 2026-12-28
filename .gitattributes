@@ -2,3 +2,5 @@
 *.vrm binary
 *.png binary
 *.mp3 binary
+*.tgz binary
+/downloads export-ignore

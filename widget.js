@@ -2,11 +2,12 @@
 const mountId = 'dsh-xiaoyu-pet'
 const field = '[data-composer-input],[data-composer-card],[data-composer-seat],textarea,[role="textbox"][aria-multiline="true"],[contenteditable="true"]'
 const ready = () => demo || !!document.getElementById('root')?.querySelector(field)
-function startFish(){
+function startFish(host,island){
   if(document.getElementById(mountId)) return
-  if(!document.body || !ready()) {setTimeout(startFish,700);return}
+  const touch=island || (!demo && matchMedia('(pointer: coarse)').matches)
   const container=document.createElement('div')
   container.id=mountId
+  if(touch)container.setAttribute('data-touch','')
   const dom=container.attachShadow({mode:'open'})
   const $=id=>dom.getElementById(id)
   const strokeSlider=(id,label)=>'<label class="strokeSlider" title="调节原画余额框、对话和思考气泡的边线">'+
@@ -167,6 +168,7 @@ function startFish(){
     frameRate:60,faces:{},tideX:0,tideY:0,bubbleX:0,bubbleY:0,boardX:0,boardY:0,
     bubble67:true,strokeWidth:3,strokeColor:initialStroke,zoomSign:false,immersion:false,thinkSticker:true,thoughtSize:100,signTap:'talk',previousSignTap:'talk',squeezeVolume:-1,finishVolume:-1,lowVolume:-1})
   if(demo) Object.assign(cfg,{x:innerWidth>650 ? .88 : .63,y:.81,size:120,shape:'bubble',cardSize:82})
+  if(touch) Object.assign(cfg,{size:75,cardSize:70})
   try {
     const saved=demo ? null : JSON.parse(localStorage.getItem(key))
     for(const k of Object.keys(cfg)) if(typeof cfg[k]===typeof saved?.[k]) cfg[k]=saved[k]
@@ -219,7 +221,31 @@ function startFish(){
   let data=null,fetching=null,lastCheck=0,frame=0,snapMotion=null
   let inputStart=0,lastTyped=-Infinity,lastSignal=-Infinity,editsInRow=0
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-  const top=demo?6:44
+  let top=demo?6:44,bottom=window.innerHeight,park=bottom
+  let composer=null,resizeWatch,dockHeight=116
+  const inputCard=()=>document.getElementById('root')?.querySelector('[data-composer-card],[data-composer-seat],[data-composer-input]')||null
+  function viewport(){
+    bottom=park=window.innerHeight
+    if(!touch)return
+    const view=window.visualViewport
+    const bounds=island?host.getBoundingClientRect():null
+    top=Math.max(bounds?bounds.top+4:44,view?.offsetTop||0)
+    bottom=Math.min(bottom,bounds?.bottom??bottom,view?view.height+view.offsetTop:bottom)
+    if(!island){
+      const input=inputCard()
+      if(input!==composer){
+        if(composer)resizeWatch?.unobserve(composer)
+        if(input)resizeWatch?.observe(input)
+        composer=input
+      }
+    }
+    const edge=composer?.getBoundingClientRect().top
+    park=edge>top+68?Math.min(edge-5,bottom-4):bottom-4
+    container.style.setProperty('--xy-room',Math.max(60,bottom-top-10)+'px')
+    const target=limit(Math.floor((park-top-8)/3),24,36)
+    dockHeight=target*3+8
+    container.style.setProperty('--xy-key',target+'px')
+  }
   let using3D=false,board=false, modelData=null,switching=false, disposed=false,thinking=false,tasks=null
   let taskRunning=false,pendingThought=false
   const models=createPetModel({demo})
@@ -246,12 +272,10 @@ function startFish(){
     lane:(dest,py,height,width)=>{
       // Keep a manually chosen height. Step up near the composer on a low route.
       if(seatY==null)seatY=py
-      const root=document.getElementById('root')
-      const card=root?.querySelector('[data-composer-card],[data-composer-seat],[data-composer-input]')
-      const rect=card?.getBoundingClientRect()
+      const rect=island?null:inputCard()?.getBoundingClientRect()
       if(rect&&rect.width>150&&rect.top>height+top&&dest+width>rect.left&&dest<rect.right&&seatY+height>rect.top)
-        return limit(rect.top-height+1,top,innerHeight-height)
-      return limit(seatY,top,innerHeight-height)
+        return limit(rect.top-height+1,top,bottom-height)
+      return limit(seatY,top,bottom-height)
     },
     move:(nx,ny)=>place(nx,ny,true)
   })
@@ -302,9 +326,9 @@ function startFish(){
     $('bounceRow').hidden=!board
     $('railRow').hidden=!board
     $('flipRow').hidden=!board
-    $('typeRow').hidden=board
+    $('typeRow').hidden=board||island
     $('snap').parentElement.hidden=board
-    $('tapRow').firstElementChild.textContent=signView()?'左键单击刷新牌面':'左键单击直接看余额'
+    $('tapRow').firstElementChild.textContent=(touch?'轻点':'左键单击')+(signView()?'刷新牌面':'直接看余额')
     $('wardrobe').textContent=board?'换静图 · '+skins[cfg.skin]:'静图与头像'
     pet.dataset.view=using3D?'3d':board?'static':'2d'
     $('perfOpts').hidden=!using3D
@@ -487,25 +511,25 @@ function startFish(){
     // small windows use the side with most room instead of hiding her feet.
     const ratio=1.29,margin=6,gap=dotGap()
     const head=y+(board ? 0 : using3D ? life.state==='sit' ? .185 : .045 : .08)*h
-    const maxWidth=Math.round(Math.min(1.22*cfg.thoughtSize,innerWidth*.78,innerHeight*.39))
+    const maxWidth=Math.round(Math.min(1.22*cfg.thoughtSize,innerWidth*.78,bottom*.39))
     if(mode==='prefs'){
       // Keep the slider fixed and the preview away from the pointer.
       const box=panel.getBoundingClientRect(),track=$('thoughtSize').getBoundingClientRect()
       const right=innerWidth-box.right>box.left
       const width=Math.min(maxWidth,Math.max(innerWidth-box.right,box.left)-16)
       const beside=width>78
-      const size=beside?width:Math.min(maxWidth,Math.max(track.top-top,innerHeight-track.bottom)*ratio-28)
+      const size=beside?width:Math.min(maxWidth,Math.max(track.top-top,bottom-track.bottom)*ratio-28)
       note.style.setProperty('--thought-size',size+'px')
       const l=beside?(right?box.right+8:box.left-size-8):track.left+(track.width-size)*.5
-      const t=beside?track.top-size/ratio*.5:track.top-top>innerHeight-track.bottom?track.top-size/ratio-20:track.bottom+18
+      const t=beside?track.top-size/ratio*.5:track.top-top>bottom-track.bottom?track.top-size/ratio-20:track.bottom+18
       note.classList.remove('side','below','towardLeft')
-      setXY(note,limit(l,6,innerWidth-size-6),limit(t,top,innerHeight-size/ratio-6))
+      setXY(note,limit(l,6,innerWidth-size-6),limit(t,top,bottom-size/ratio-6))
       return
     }
-    const above=(head-top-gap)*ratio,below=(innerHeight-margin-y-h-gap)*ratio
+    const above=(head-top-gap)*ratio,below=(bottom-margin-y-h-gap)*ratio
     const west=x-margin-gap,east=innerWidth-margin-x-w-gap
     const row=strip.hidden?null:rowBounds||strip.getBoundingClientRect()
-    const end=innerHeight-margin
+    const end=bottom-margin
     // The inline thinking strip can land directly above the pet in a
     // short chat. Keep both visible without moving the pet or chat row.
     const overlaps=(l,t,b)=>row&&l<row.right&&l+maxWidth>row.left&&t<row.bottom+4&&b>row.top-4
@@ -545,7 +569,7 @@ function startFish(){
     // Neither a growing pet nor a side/below breakpoint may relocate it.
     if(el===panel&&mode==='prefs'&&prefsOrigin){
       const {left,upper}=prefsOrigin
-      setXY(el,limit(left,6,innerWidth-el.offsetWidth-6),limit(upper,top,innerHeight-el.offsetHeight-6))
+      setXY(el,limit(left,6,innerWidth-el.offsetWidth-6),limit(upper,top,bottom-el.offsetHeight-6))
       return
     }
     const kind=mode==='think'?frameKind():''
@@ -570,7 +594,7 @@ function startFish(){
         if(c>6&&c+pw<=innerWidth-6){left=c;up=y+h*.29;side=true}
         else if(panel.offsetHeight*(kind?cardScale():1)+ph+top+20<y){
           up=y-panel.offsetHeight*(kind?cardScale():1)-ph-36
-        }else if(y+h+ph+dotGap()+4<innerHeight){up=y+h+dotGap();under=true}
+        }else if(y+h+ph+dotGap()+4<bottom){up=y+h+dotGap();under=true}
         else {up=y+.61*h;side=true}
       }
       if(up<top){up=y+h+dotGap();under=true}
@@ -581,7 +605,7 @@ function startFish(){
       el.classList.toggle('below',under)
       el.classList.toggle('towardLeft',sign<0)
       el.style.setProperty('--tail',limit(cx-left,17,pw-17)+'px')
-      setXY(el,left,limit(up,top,innerHeight-ph-6))
+      setXY(el,left,limit(up,top,bottom-ph-6))
       return
     }
     let l=cx-pw/2-sign*w*.16,t=crown-ph-12
@@ -599,13 +623,13 @@ function startFish(){
       l=cx<innerWidth/2?x:x+w-pw
       t=y+h-ph
     }
-    const below=kind!=='board'&&t<top && innerHeight-(y+h)>=ph+24
+    const below=kind!=='board'&&t<top && bottom-(y+h)>=ph+24
     let side=kind!=='board'&&t<top&&!below
     if(side&&kind==='bubble'&&Math.max(x,innerWidth-x-w)<pw+16){
       // Preserve the actual zoom. In a narrow window prefer the larger
       // vertical gap and put the controls in front of the pet.
       side=false
-      t=crown-top>=innerHeight-y-h?top:innerHeight-ph-gap
+      t=crown-top>=bottom-y-h?top:bottom-ph-gap
     }
     if(below)t=y+h+(kind==='bubble'&&cfg.paper==='thought-frame'?Math.max(22,dotGap())*factor:10)
     if(side){
@@ -613,7 +637,7 @@ function startFish(){
       t=y+(h-ph)*.5
     }
     if(kind){
-      baseLeft=limit(l,gap,innerWidth-pw-gap);baseTop=limit(t,top,innerHeight-ph-gap)
+      baseLeft=limit(l,gap,innerWidth-pw-gap);baseTop=limit(t,top,bottom-ph-gap)
       // When parked at an edge, nest the pet inside the opening while the
       // frame is visible. Keep its saved parking position intact.
       nest(kind==='tide'&&!below&&!side&&!cfg.mini?Math.round(baseLeft+pw*.46-cx):0)
@@ -621,7 +645,7 @@ function startFish(){
       t=baseTop+cfg[kind+'Y']
     }
     l=limit(l,gap,innerWidth-pw-gap)
-    t=limit(t,top,innerHeight-ph-gap)
+    t=limit(t,top,bottom-ph-gap)
     if(mode==='prefs')prefsOrigin={left:l,upper:t}
     el.classList.toggle('boardLeft',kind==='board'&&cfg.flip&&(cfg.boardX?l+pw/2:cx)<innerWidth/2)
     el.classList.toggle('tailRight',kind==='bubble'&&cx>l+pw*.5)
@@ -642,7 +666,11 @@ function startFish(){
     pet.style.translate=shift?shift+'px 0':''
   }
   function place(nx,ny,auto=false){
-    x=limit(nx,0,innerWidth-w);y=limit(ny,top,innerHeight-h)
+    x=limit(nx,0,innerWidth-w);y=limit(ny,top,park-h)
+    if(touch&&!cfg.mini){
+      const offset=limit(h*.04,top-y,park-y-dockHeight)
+      pet.style.setProperty('--dock-y',offset+'px')
+    }
     const flipped=board&&cfg.flip&&x+w/2<innerWidth/2
     pet.classList.toggle('left',flipped)
     fish.setSide?.(flipped)
@@ -652,11 +680,12 @@ function startFish(){
     align(panel);align(note)
   }
   function layout(){
+    viewport()
     endSizePreview()
     snapMotion?.cancel();snapMotion=null
     noteSize=null
     life.reset()
-    h=cfg.mini?48:Math.round(Math.min(184*cfg.size/100,innerHeight*.45,innerWidth*.77))
+    h=cfg.mini?48:Math.round(Math.min(184*cfg.size/100,bottom*.45,innerWidth*.77,Math.max(48,park-top)))
     w=cfg.mini?48:Math.round(h*.8)
     if(board&&!cfg.mini){
       const ratio=canvas.width/canvas.height
@@ -669,7 +698,7 @@ function startFish(){
     pet.dataset.icon=cfg.miniIcon
     reflectTap()
     const horizontal=board&&!cfg.mini&&cfg.rail?(cfg.x<.5?0:1):cfg.x
-    place(horizontal*(innerWidth-w),top+cfg.y*(innerHeight-top-h))
+    place(horizontal*(innerWidth-w),top+cfg.y*(park-top-h))
     tune();tasks?.sync()
   }
   function close(){
@@ -708,7 +737,7 @@ function startFish(){
     note.hidden=false
     const str=parts.shift()||''
     sample.textContent=str
-    const rows=innerHeight<500?2:3
+    const rows=bottom<500?2:3
     const room=rows*parseFloat(getComputedStyle(sample).lineHeight)+1
     if(!str||sample.offsetHeight<=room)return str
     const chars=Array.from(new Intl.Segmenter('zh').segment(str),v=>v.segment)
@@ -922,7 +951,9 @@ function startFish(){
   $('tapBalance').onchange=e=>setTap(e.target.checked?'balance':signView()?cfg.previousSignTap:cfg.previousTap)
   function binds(){
     $('mapping').replaceChildren()
+    if(touch)$('bind').querySelector('.caption').textContent='轻点或长按互动，拖动可以换位置。点 ✦ 选摸摸头、歪歪头等动作。'
     for(const [key,title] of mapping){
+      if(touch&&(key==='right'||key==='rub'))continue
       const label=document.createElement('label'),sel=document.createElement('select')
       label.append(title,sel);sel.id='bind-'+key
       for(const [act,name] of Object.entries(titles)){
@@ -1126,6 +1157,7 @@ function startFish(){
       return response.json()
     }
     fetching=load().then(result=>{data=result}).catch(()=>{data={ok:false,message:'暂时连不上，点我重试'}}).finally(()=>{
+      if(disposed)return
       lastCheck=Date.now();fetching=null;display();considerWarning()
       if(mode==='think')timer()
     })
@@ -1241,7 +1273,7 @@ function startFish(){
     if(e.pointerId!==pos.id)return
     const dx=e.clientX-pos.px,dy=e.clientY-pos.py
     if(!pos.dragging){
-      if(dx*dx+dy*dy<25)return
+      if(dx*dx+dy*dy<(e.pointerType==='touch'?64:25))return
       snapMotion?.cancel();snapMotion=null
       clearTimeout(holdTimer);pos.dragging=true;note.hidden=true;close()
       life.rest(6)
@@ -1274,9 +1306,9 @@ function startFish(){
         }
       }else if(cfg.snap&&(!board||cfg.mini)){
         const edge=(v,l,r)=>v-l<26?l:r-v<26?r:v
-        place(edge(x,0,innerWidth-w),edge(y,top,innerHeight-h))
+        place(edge(x,0,innerWidth-w),edge(y,top,park-h))
       }
-      cfg.x=x/Math.max(1,innerWidth-w);cfg.y=(y-top)/Math.max(1,innerHeight-h-top)
+      cfg.x=x/Math.max(1,innerWidth-w);cfg.y=(y-top)/Math.max(1,park-h-top)
       save()
     }else if(cancel){fish.react(board?'drop':'idle')}
     else if(!p.held){if(board)fish.react('tap');tap(p.zone)}
@@ -1351,7 +1383,7 @@ function startFish(){
     for(const b of $('frames').children)b.setAttribute('aria-pressed',String(cfg.shape===b.dataset.shape))
     for(const axis of ['X','Y']){
       const range=$('card'+axis),v=cfg[kind+axis]
-      range.max=Math.max(axis==='X'?innerWidth:innerHeight,Math.abs(v))
+      range.max=Math.max(axis==='X'?innerWidth:bottom,Math.abs(v))
       range.min=-range.max
       range.value=v;$('out'+axis).textContent=(v>0?'+':'')+v
     }
@@ -1391,7 +1423,7 @@ function startFish(){
     let left=limit(a.ox+dx,gap,edge)
     if(a.kind==='board'&&cfg.snap)left=left<12?0:edge-left<12?edge:left
     cfg[a.kind+'X']=Math.round(left-baseLeft)
-    cfg[a.kind+'Y']=Math.round(limit(a.oy+dy,top,innerHeight-panel.offsetHeight*cardScale()-gap)-baseTop)
+    cfg[a.kind+'Y']=Math.round(limit(a.oy+dy,top,bottom-panel.offsetHeight*cardScale()-gap)-baseTop)
     align(panel)
   }
   $('think').onpointercancel=$('think').onlostpointercapture=$('think').onpointerup=e=>{
@@ -1430,19 +1462,19 @@ function startFish(){
     sizer.style.height=ph+'px'
     sizer.style.setProperty('--preview-scale',scale)
     const sideLeft=r.left>innerWidth-r.right
-    const above=a.top-top>innerHeight-a.bottom
+    const above=a.top-top>bottom-a.bottom
     const sideW=(sideLeft?r.left:innerWidth-r.right)-26
-    const vertH=(above?a.top-top:innerHeight-a.bottom)-30
+    const vertH=(above?a.top-top:bottom-a.bottom)-30
     // Use a stable preview ratio, even if the largest size needs a miniature.
     const maxW=stroke?pw:Math.min(innerWidth-12,kind==='bubble'?520*parseFloat(getComputedStyle(frame).getPropertyValue('--zoom')):701)
     const extra=kind==='bubble'&&activePaper()==='thought-frame'?56:44
-    const maxH=Math.min(innerHeight-top,ph*maxW/pw)+extra
+    const maxH=Math.min(bottom-top,ph*maxW/pw)+extra
     const atSide=sideW>=pw||sideW/maxW>vertH/maxH
-    const fit=limit(Math.min((atSide?sideW:innerWidth-16)/maxW,(atSide?innerHeight-top-8:vertH)/maxH),.12,1)
+    const fit=limit(Math.min((atSide?sideW:innerWidth-16)/maxW,(atSide?bottom-top-8:vertH)/maxH),.12,1)
     const pad=Math.max(0,((stroke?172:132)-pw)*fit/2)
     const left=atSide?(sideLeft?r.left-pw*fit-16-pad:r.right+16+pad):(innerWidth-pw*fit)/2
     const upper=atSide?a.top-ph*fit*.46:above?a.top-(ph+extra)*fit-16:a.bottom+16
-    setXY(sizer,limit(left,5+pad,innerWidth-pw*fit-5-pad),limit(upper,top,innerHeight-(ph+extra)*fit-5))
+    setXY(sizer,limit(left,5+pad,innerWidth-pw*fit-5-pad),limit(upper,top,bottom-(ph+extra)*fit-5))
     sizer.style.setProperty('--fit',fit)
     sizer.dataset.size=(stroke?'原画气泡 · '+cfg.strokeWidth+' px':Math.round(pw)+' × '+Math.round(ph)+' px')+(fit<.99?' · 缩略预览':'')
     clearTimeout(sizeTimer)
@@ -1550,10 +1582,10 @@ function startFish(){
     layout();reflect();save()
   }
   $('symbols').checked=cfg.symbols
-  $('matchOptions').hidden=!cfg.symbols
+  $('matchOptions').hidden=island||!cfg.symbols
   $('symbols').onchange=e=>{
     cfg.symbols=e.target.checked
-    $('matchOptions').hidden=!cfg.symbols
+    $('matchOptions').hidden=island||!cfg.symbols
     fish.setSymbols?.(cfg.symbols);tasks?.sync();save();align(panel)
   }
   $('immersion').checked=cfg.immersion
@@ -1587,13 +1619,14 @@ function startFish(){
   $('mini').onclick=()=>{close();cfg.mini=true;layout();save()}
   function watch(){
     if(document.hidden){tune();return}
-    if(!container.isConnected&&ready())document.body.append(container)
-    if(!demo) {
+    if(!island&&!container.isConnected&&ready())host.append(container)
+    if(!demo&&!island) {
       const hide=!ready()
       if(container.hidden!==hide)container.hidden=hide
     }
     tune()
     if(container.hidden)return
+    if(touch&&!island&&composer!==inputCard())layout()
     offerThought()
     tick()
     if(Date.now()-lastCheck>=(data?.ok?60000:17000))refresh(!data?.ok)
@@ -1616,6 +1649,25 @@ function startFish(){
   const lifetime=new AbortController(),signal=lifetime.signal
   const on=(el,name,fn,capture=false)=>el.addEventListener(name,fn,{signal,capture,passive:true})
   on(window,'resize',layout)
+  if(touch){
+    if(window.visualViewport){
+      on(window.visualViewport,'resize',layout)
+      on(window.visualViewport,'scroll',layout)
+    }
+    resizeWatch=new ResizeObserver(()=>{if(container.isConnected)layout()})
+    if(island)resizeWatch.observe(host)
+    $('immersionHelp').textContent='空闲 1 分钟后缩小、变淡，轻点恢复。'
+    $('prefs').lastElementChild.textContent='点 ¥ 看余额，点 ✦ 选动作。按住拖动换位置。'
+  }
+  if(island){
+    // The isolated WebView has no reliable view of the native conversation.
+    // Leave all web settings intact but don't watch the invisible web session.
+    for(const id of ['pickThinking','thinkStickerRow','thoughtScale','thoughtHelp','matchOptions'])
+      $(id).hidden=true
+    for(const id of ['styleThink','thinkPet'])$(id).parentElement.hidden=true
+    $('symbolPrefs').querySelector('.caption').textContent='被提起时冒汗，余额偏低时冒出感叹号。'
+    $('prefs').lastElementChild.textContent='点 ¥ 看余额，点 ✦ 选动作。思考和任务联动请切到网页模式。'
+  }
   on(reduced,'change',reflect)
   on(pet,'focusin',wake)
   on(pet,'pointerenter',wake)
@@ -1625,8 +1677,9 @@ function startFish(){
   on(document,'keydown',e=>{if(mode&&e.key==='Escape')close()})
   on(document.documentElement,'pointerleave',()=>{mx=my=-1e4})
   on(document,'pointermove',e=>{
+    if(e.pointerType==='touch')return
     mx=e.clientX;my=e.clientY
-    if(pos||cfg.mini||frame||e.pointerType==='touch')return
+    if(pos||cfg.mini||frame)return
     const a=e.clientX,b=e.clientY
     frame=requestAnimationFrame(()=>{
       frame=0
@@ -1657,9 +1710,11 @@ function startFish(){
     fish.react(kind||'glasses')
   }
   fish.ready.then(()=>{
-    document.body.append(container)
+    if(disposed)return
+    host.append(container)
+    if(island)registerPetTouches(host,dom,signal)
     layout();life.connect(fish,using3D);refresh();interval=setInterval(watch,1000)
-    tasks=taskCompanion({root:dom,options:cfg,layers,model:getModel,getPet:()=>({fish,using3D,switching}),lines:scriptLines,picture:taskImage,font:()=>typeface.family,initialPose,
+    if(!island)tasks=taskCompanion({root:dom,options:cfg,layers,model:getModel,getPet:()=>({fish,using3D,switching}),lines:scriptLines,picture:taskImage,font:()=>typeface.family,initialPose,
       phrase:n=>phrases.thinking(n),completion:kind=>{phrases.finish();answerFace(kind)},
       wantReaction:()=>!!(cfg.symbols&&cfg.replyMood&&using3D&&!cfg.mini&&!document.hidden&&!container.hidden&&!switching),
       failure:answerFace,
@@ -1693,12 +1748,17 @@ function startFish(){
       }
       document.getElementById('tryThink').onclick=()=>{close();tasks.preview(document.getElementById('mockRow'))}
     }
-    if(demo&&(innerWidth>650||innerHeight>=810)){show('think');clearTimeout(popupTimeout)}
-  }).catch(()=>{lifetime.abort();fish.destroy();container.remove()})
-  on(window,'pagehide',e=>{
-    if(e.persisted)return
+    if(demo&&(innerWidth>650||bottom>=810)){show('think');clearTimeout(popupTimeout)}
+  }).catch(dispose)
+  function dispose(){
+    if(disposed)return
+    resizeWatch?.disconnect()
+    if(pos&&hit.hasPointerCapture(pos.id))hit.releasePointerCapture(pos.id)
+    pos=null
+    clearTimeout(fadeOver);cancelAnimationFrame(frame);snapMotion?.cancel()
     disposed=true;quiet();clearTimeout(sizeTimer);clearTimeout(popupTimeout);clearTimeout(holdTimer);clearInterval(interval)
     lifetime.abort();life.stop();tasks?.destroy();models.destroy();typeface.destroy();phrases.destroy();sounds.destroy();light.remove();fish.destroy();container.remove()
-  })
+  }
+  return dispose
 }
-startFish()
+attachPet(startFish,ready)
