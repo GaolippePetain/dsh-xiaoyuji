@@ -7,10 +7,12 @@ function normalizeFrameRate(value) {
 function createFramePacer(value) {
   let target = normalizeFrameRate(value)
   let next, last, start, callbacks, frames, walkStart, steps
-  const stats = { backend: '', fps: 0, windowFps: 0, walk: 0, history: [] }
+  const recent = []
+  const stats = { backend: '', fps: 0, windowFps: 0, walk: 0, history: [], average: 0 }
   function reset() {
     next = last = start = walkStart = null
     callbacks = frames = steps = stats.fps = stats.windowFps = 0
+    recent.length = stats.average = 0
   }
   function set(value) {
     target = normalizeFrameRate(value)
@@ -26,8 +28,12 @@ function createFramePacer(value) {
     const interval = 1000 / hz
     // Keep fractional time on 75/90/144 Hz displays. Start fresh after
     // a stall instead of replaying missed frames. Allow for rAF rounding.
-    if (next !== null && ms < next - 0.55) return false
-    next = (next === null || ms - next >= interval ? ms : next) + interval
+    // Android WebView can deliver a late frame followed by an on-time
+    // callback. Skip expired deadlines without shifting the entire clock.
+    const slack = Math.min(2, interval * .12)
+    if (next === null) next = ms
+    if (ms < next - slack) return false
+    next += Math.max(1, Math.floor((ms - next + slack) / interval) + 1) * interval
     return true
   }
   // Count only actual canvas draws. rAF is the host's available cadence,
@@ -42,6 +48,13 @@ function createFramePacer(value) {
       if (elapsed >= 1000) {
         stats.fps = Math.round(1000 * frames / elapsed)
         stats.windowFps = Math.round(1000 * callbacks / elapsed)
+        recent.push([frames,elapsed])
+        if (recent.length > 10) recent.shift()
+        if (recent.length === 10) {
+          const count = recent.reduce((sum,v)=>sum+v[0],0)
+          const span = recent.reduce((sum,v)=>sum+v[1],0)
+          stats.average = Math.round(count * 10000 / span) / 10
+        }
         start = ms
         callbacks = frames = 0
       }

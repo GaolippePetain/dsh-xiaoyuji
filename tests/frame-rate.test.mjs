@@ -84,3 +84,29 @@ test('distinguishes actual draws from host callbacks and resets samples on chang
   assert.equal(clock.stats.fps + clock.stats.windowFps + clock.stats.walk, 0)
   assert.equal(clock.stats.history.length, 0)
 })
+
+test('Android: a delayed callback does not move the next vsync deadline', () => {
+  const clock = createFramePacer(60)
+  let draws = 0
+  for (let i=0;i<600;i++) {
+    if (i%10===4) continue
+    if (clock.due(i*1000/60+(i%10===5?4:0))) draws++
+  }
+  assert.equal(draws,540)
+})
+
+test('rolling average counts drawn frames only, clears on pause or rate change', () => {
+  const clock = createFramePacer(60)
+  for(let i=0;i<=1000;i++) {
+    if(clock.due(10*i))clock.sample(10*i)
+  }
+  assert.equal(clock.stats.average,60)
+  clock.set(30)
+  assert.equal(clock.stats.average,0)
+  for(let i=0;i<=1000;i++) {
+    if(clock.due(10*i))clock.sample(10*i)
+  }
+  assert.equal(clock.stats.average,30)
+  clock.due(13500)
+  assert.equal(clock.stats.average,0)
+})

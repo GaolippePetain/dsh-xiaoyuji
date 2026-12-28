@@ -49,7 +49,31 @@ function startFish(host,island){
     ['rate','<tspan id="band"></tspan><tspan id="remain">剩余</tspan>'],
     ['time','<tspan id="clock"></tspan>&#8201;›',true]
   ])
-  dom.innerHTML='<style>'+styles+'</style>'+
+  // WebViews before Chromium 105 can size the card but lack container units.
+  // Measure its untransformed width before fitting text, including in previews.
+  const needUnit=!CSS.supports('width','1cqw')
+  const needMotion=!CSS.supports('translate','1px')
+  const needParent=!CSS.supports('selector(:has(*))')
+  function paperUnit(){
+    if(!needUnit)return
+    const frame=$('think'),unit=parseFloat(getComputedStyle(frame).width)/100
+    if(unit>0&&frame.style.getPropertyValue('--xy-cqw')!==unit+'px')
+      frame.style.setProperty('--xy-cqw',unit+'px')
+  }
+  let sheet=styles
+  if(needUnit)sheet=sheet.replace(/(\d*\.?\d+)cqw\b/g,'calc(var(--xy-cqw,2.5px) * $1)')
+  if(!CSS.supports('mask','url(#m) center/100% 100% no-repeat'))
+    sheet=sheet.replace(/(^|[;{\s])mask:/g,'$1-webkit-mask:')
+  if(needParent)sheet=sheet.replaceAll(':has(#emote:not([hidden]))','.withArt')
+    .replaceAll(':has(#emote)','').replaceAll('.nested:has(>#think[data-shape=tide])','.nested')
+  if(needMotion)sheet+='.immersed:not(.mini) canvas{transform:scale(.68)}'+
+    '#pet.immersed.mirror:not(.mini) canvas{transform:scaleX(-1) scale(.68)}'+
+    '#pet.immersed #hit{transform:scale(.68)}#sizer #think{transform:scale(var(--preview-scale,1))}'+
+    '#think[data-paper=clear]>.balloon::after{transform:translateX(-50%)}'+
+    '#panel.below #think[data-paper=clear]>.balloon::after{transform:translateX(-50%) scaleY(-1)}'+
+    '#panel.tailRight #think:not([data-paper=clear],[data-paper=thought-frame])>.balloon{transform:scaleX(-1)}'+
+    '#panel.tailRight.below #think:not([data-paper=clear],[data-paper=thought-frame])>.balloon{transform:scale(-1)}'
+  dom.innerHTML='<style>'+sheet+'</style>'+
     '<div id="sea">'+
       '<div id="dive" hidden><div class="portrait"><canvas width="96" height="120"></canvas><img alt="" hidden src="'+layers.head1+'"></div><span></span><img id="diveEmoji" hidden alt=""><small></small></div>'+
       '<div id="pet"><canvas width="480" height="600"></canvas>'+
@@ -182,7 +206,8 @@ function startFish(host,island){
     if(saved?.typingV2!==true){cfg.typing=false;cfg.typingV2=true}
     if(saved?.idleChat===undefined&&saved?.chatty===false)cfg.idleChat=false
   }catch{}
-  let canvas=pet.querySelector('canvas'),fish=createFish(canvas,layers,{frameRate:cfg.frameRate})
+  let canvas=pet.querySelector('canvas'),fish=createFish(canvas,layers,{frameRate:cfg.frameRate,touch})
+  if(touch)$('perfOpts').querySelector('.caption').textContent='降低 3D 绘制分辨率，减轻手机负担。关闭可恢复原画质。'
   cfg.size=limit(cfg.size,65,155)
   cfg.cardSize=limit(Math.round(cfg.cardSize),0,160)
   // Keep small type, artwork and the connector in the same coordinate
@@ -300,7 +325,8 @@ function startFish(host,island){
     const {backend,fps,walk,windowFps,history:h}=fish.stats
     const showWindow=windowFps && (cfg.frameRate==='screen'||windowFps<cfg.frameRate*.95)
     const extra=showWindow?' · 窗口约 '+windowFps+' 帧/秒':walk?' · 行走 '+walk+' 帧/秒':''
-    const desc=backend+' · 当前 '+(fps||'…')+' 帧/秒'+extra
+    const trailing=touch&&fish.stats.average?' · 近 10 秒 '+fish.stats.average.toFixed(1):extra
+    const desc=backend+' · 当前 '+(fps||'…')+' 帧/秒'+trailing
     if(el.textContent!==desc)el.textContent=desc
     const explain=showWindow?'窗口每秒提供约 '+windowFps+' 次绘制机会。':'按最近一秒的实际绘制次数估算。'
     el.title=explain+(h.length?'最近 '+h.length+' 秒行走绘制平均 '+Math.round(h.reduce((a,b)=>a+b,0)/h.length)+' 帧/秒，范围 '+Math.min(...h)+'–'+Math.max(...h):'')
@@ -356,7 +382,7 @@ function startFish(host,island){
       if(use3d)await getModel(file)
       const fresh=canvas.cloneNode(false)
       fresh.width=480;fresh.height=600
-      const timing={frameRate:cfg.frameRate}
+      const timing={frameRate:cfg.frameRate,touch,fast:cfg.fast}
       engine=use3d?viewer.create(fresh,modelData,timing):useBoard?createBoard(fresh,layers[skin],{get spring(){return cfg.spring},skin,cloud:layers['ponder-cloud']}):createFish(fresh,layers,timing)
       engine.setSymbols?.(cfg.symbols)
       await engine.ready
@@ -573,6 +599,7 @@ function startFish(host,island){
       return
     }
     const kind=mode==='think'?frameKind():''
+    if(kind&&el===panel)paperUnit()
     const crown=y+h*(board?0:using3D?life.state==='sit'?.17:.038:.09)
     if(mode==='think'&&el===panel&&kind!=='tide'){
       flatText()
@@ -663,7 +690,8 @@ function startFish(host,island){
   function nest(shift){
     if(inset===shift)return
     inset=shift
-    pet.style.translate=shift?shift+'px 0':''
+    if(needMotion)pet.style.left=shift+'px'
+    else pet.style.translate=shift?shift+'px 0':''
   }
   function place(nx,ny,auto=false){
     x=limit(nx,0,innerWidth-w);y=limit(ny,top,park-h)
@@ -693,6 +721,10 @@ function startFish(host,island){
       h=Math.round(w/ratio)
     }
     pet.style.width=w+'px';pet.style.height=h+'px'
+    if(touch&&!board&&!using3D&&!cfg.mini){
+      const units=limit(Math.ceil(h*Math.min(2.5,devicePixelRatio||1)/5),40,120)
+      if(canvas.height!==units*5){canvas.width=units*4;canvas.height=units*5}
+    }
     pet.classList.toggle('mini',cfg.mini)
     hit.style.backgroundImage=cfg.mini?'url("'+layers[cfg.miniIcon]+'")':''
     pet.dataset.icon=cfg.miniIcon
@@ -763,6 +795,7 @@ function startFish(host,island){
     const emote=$('emote')
     emote.alt=thought?'小鱼机正在思考…':''
     emote.hidden=!pic
+    if(needParent)emote.parentElement.classList.toggle('withArt',!!pic)
     if(pic)emote.src=pic
     const parts=[String(text||'').replaceAll('//',' ')]
     function page(){
@@ -836,6 +869,7 @@ function startFish(host,island){
       /别|咦|慢一点/.test(text)?'what':/收到|陪你/.test(text)?'catch':['nod','like','yay','doll'][Math.floor(Math.random()*4)]
     const pic=line.pic??(cfg.stickers&&++emotion%3===1?layers[pick]:'')
     emote.hidden=!pic
+    if(needParent)emote.parentElement.classList.toggle('withArt',!!pic)
     if(pic)emote.src=pic
     const token=speech,parts=text.split('//').map(s=>s.trim()).filter(Boolean)
     function page(){
@@ -1300,7 +1334,11 @@ function startFish(host,island){
         place(x+w/2<innerWidth/2?0:innerWidth-w,y)
         const distance=from-x
         if(Math.abs(distance)>2&&!reduced.matches){
-          snapMotion=pet.animate([{translate:distance+'px 0'},{translate:'0px 0'}],
+          const end=pet.style.transform
+          const keyframes=needMotion
+            ? [{transform:'translateX('+distance+'px) '+end},{transform:end}]
+            : [{translate:distance+'px 0'},{translate:'0px 0'}]
+          snapMotion=pet.animate(keyframes,
             {duration:Math.min(260,135+Math.abs(distance)*.23),easing:'cubic-bezier(.19,.74,.22,1)'})
           snapMotion.onfinish=()=>{snapMotion=null}
         }
@@ -1454,7 +1492,7 @@ function startFish(host,island){
       setFrame()
       sizer.classList.toggle('boardLeft',kind==='board'&&cfg.flip&&x+w/2<innerWidth/2)
     }
-    tick();fitReading()
+    paperUnit();tick();fitReading()
     const r=panel.getBoundingClientRect(),a=slider.getBoundingClientRect()
     const scale=cardScale()||1
     const pw=frame.offsetWidth*scale,ph=frame.offsetHeight*scale
@@ -1613,7 +1651,7 @@ function startFish(host,island){
   }
   for(const k of ['typing','snap','chatty','idleChat','stickers','autowalk','styleThink','thinkPet','fast','replyMood']){
     $(k).checked=cfg[k]
-    $(k).onchange=()=>{cfg[k]=$(k).checked;save();if(k==='autowalk')life.reset(2);tune();tasks?.sync()}
+    $(k).onchange=()=>{cfg[k]=$(k).checked;save();if(k==='autowalk')life.reset(2);if(k==='fast')fish.setFast?.(cfg.fast);tune();tasks?.sync()}
   }
   $('home').onclick=()=>{close();cfg.x=cfg.y=1;cfg.mini=false;layout();save();fish.react('happy')}
   $('mini').onclick=()=>{close();cfg.mini=true;layout();save()}

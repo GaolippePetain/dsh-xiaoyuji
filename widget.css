@@ -342,6 +342,7 @@ select,#threshold{min-width:0;width:78px;cursor:text}
 /* Touch layouts share the same art and controls. --xy-room excludes the
    WebView insets and the on-screen keyboard. */
 :host([data-touch]) #pet #dock{top:var(--dock-y,0);gap:4px}
+:host([data-touch]) #pet:not(.board)>canvas{filter:none;contain:strict}
 :host([data-touch]) #pet:not(.mini,.moving,.immersed) #dock,
 :host([data-touch]) #pet:not(.mini,.moving,.immersed) #dock button{opacity:1;visibility:visible;pointer-events:auto}
 :host([data-touch]) #dock button{width:var(--xy-key);height:var(--xy-key);transform:none}

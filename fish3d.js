@@ -377,7 +377,7 @@ function software(canvas,model,bitmap){
   return {software:true,render,destroy(){dst.clearRect(0,0,canvas.width,canvas.height)}}
 }
 
-function createFish3D(canvas,buffer,{mini=false,frameRate}={}){
+function createFish3D(canvas,buffer,{mini=false,frameRate,touch=false,fast=true}={}){
   const pacer=createFramePacer(frameRate)
   const {stats}=pacer
   // The small inline viewer uses the same rig, morphs and texture. If the
@@ -667,6 +667,7 @@ function createFish3D(canvas,buffer,{mini=false,frameRate}={}){
     if(engine)visibility()
   }
   const api={ready:null,react,look,drag,petPose,setThinking,setSymbols,setHeldAction,mirrorTo,setPaused,destroy,onBeforeFrame:null,setFrameRate:pacer.set,stats}
+  if(touch)api.setFast=value=>{fast=value;scale=0;pacer.reset()}
   function visibility(){
     if(dead)return
     if(paused||!visible||document.hidden){
@@ -679,7 +680,7 @@ function createFish3D(canvas,buffer,{mini=false,frameRate}={}){
     scale=window.devicePixelRatio||1
     // Supersample at the displayed size. Keep a 4:5 drawing buffer, so
     // changing the size never changes model projection or the framing guard.
-    const density=engine.software?max(1.5,scale):max(2,scale)
+    const density=touch&&fast?Math.min(2,scale):engine.software?max(1.5,scale):max(2,scale)
     const units=bound(Math.ceil(cssHeight*density/5),40,engine.software?84:120)
     if(canvas.height!==units*5){
       canvas.width=units*4
@@ -709,7 +710,10 @@ function createFish3D(canvas,buffer,{mini=false,frameRate}={}){
     const decode={colorSpaceConversion:'none',premultiplyAlpha:'none'}
     // A small power-of-two mip keeps the mini texture at 1 MiB instead of
     // keeping a second full 2048² atlas for a 96×120 inline character.
-    if(mini)Object.assign(decode,{resizeWidth:512,resizeHeight:512,resizeQuality:'high'})
+    if(mini||touch) {
+      const edge=mini?512:1024
+      Object.assign(decode,{resizeWidth:edge,resizeHeight:edge,resizeQuality:'high'})
+    }
     const bitmap=await createImageBitmap(model.image,decode)
     try {
       if(dead)return

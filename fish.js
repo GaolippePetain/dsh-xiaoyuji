@@ -19,7 +19,7 @@ function createFish(canvas, assets, options) {
     patTilt:3*deg, patSway:3, patDuration:1.1, patSize:26, patCount:4,
     beatY:4.5, beatRot:3.6*deg, shadowDepth:6,
     tailPeriod:3.6, tailAmp:25/100*60*deg, tailBones:[.579791,.210050,.210159],
-    backBones:[.2,.2,.2,.2,.2], mesh:mini?12:24, lag:.21
+    backBones:[.2,.2,.2,.2,.2], mesh:mini?12:options?.touch?16:24, lag:.21
   };
   const clamp = (x, lo=0, hi=1) => max(lo, min(hi, x));
   const smooth = x => (x = clamp(x), x*x*(3-2*x));
