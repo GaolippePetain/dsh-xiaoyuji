@@ -5,6 +5,43 @@ import vm from 'node:vm'
 
 const source = name => readFileSync(new URL('../'+name,import.meta.url),'utf8')
 
+function balanceButton(){
+  const src=source('widget.js')
+  const bind=vm.runInNewContext(src.slice(src.indexOf('function bindBalanceClose('),
+    src.indexOf('function bindOffsetRange('))+';bindBalanceClose')
+  const button=new EventTarget(),events=[]
+  button.click=()=>events.push('click')
+  bind(button)
+  const send=(action,x=0,{id=1,n=action==='end'?0:1,cancelable=true}={})=>{
+    const event=new Event('touch'+action,{cancelable})
+    event.changedTouches=[{identifier:id,clientX:x,clientY:10}]
+    event.touches=Array(n)
+    button.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  return {send,events}
+}
+
+test('close on a single tap without needing a compatibility click after a fling',()=>{
+  const {send,events}=balanceButton()
+  send('start');send('move',2)
+  assert.equal(send('end',3),true)
+  assert.equal(send('end',3),false)
+  assert.deepEqual(events,['click'])
+})
+
+test('do not synthesize a close on swipes, cancellation, multiple fingers or native-only events',()=>{
+  const {send,events}=balanceButton()
+  send('end')
+  send('start');send('move',14);send('move',2);send('end')
+  send('start');send('end',12)
+  send('start');send('cancel');send('end')
+  send('start');send('start',0,{n:2,id:2});send('end')
+  send('start');send('end',0,{id:2})
+  send('start');send('end',0,{cancelable:false})
+  assert.deepEqual(events,[])
+})
+
 function offsetSlider(){
   const script=source('widget.js')
   const bind=vm.runInNewContext(script.slice(script.indexOf('function bindOffsetRange('),

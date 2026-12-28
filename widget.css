@@ -196,6 +196,12 @@ select,#threshold{min-width:0;width:78px;cursor:text}
 #think:active,#think .outline:active,#reading:active{cursor:grabbing}
 #think button,#think a{cursor:pointer}
 #think .close{z-index:2}
+/* Keep the artwork unchanged while giving a fingertip some room at low zoom. */
+:host([data-touch]) #panel #think .close::before{
+  content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  --tap-size:min(23cqw,calc(32px / var(--wallet-scale,1)));
+  width:max(100%,var(--tap-size));height:max(100%,var(--tap-size));border-radius:50%
+}
 #think .flat{display:none}
 #panel.silhouette.nested:has(>#think[data-shape=tide]){z-index:-1}
 #pet:has(+ #panel.silhouette.side:not([hidden]) > #think[data-shape=tide]) #dock{display:none}

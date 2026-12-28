@@ -2,6 +2,35 @@
 const mountId = 'dsh-xiaoyu-pet'
 const field = '[data-composer-input],[data-composer-card],[data-composer-seat],textarea,[role="textbox"][aria-multiline="true"],[contenteditable="true"]'
 const ready = () => demo || !!document.getElementById('root')?.querySelector(field)
+// Chromium can suppress the first compatibility click after a fast swipe.
+// Only claim an actual one-finger tap that began on the balance close button.
+function bindBalanceClose(button){
+  let tap=null
+  function track(e){
+    const finger=e.changedTouches[0]
+    if(!tap||!finger||finger.identifier!==tap.id||
+       Math.hypot(finger.clientX-tap.x,finger.clientY-tap.y)>8)tap=null
+  }
+  button.addEventListener('touchstart',e=>{
+    const finger=e.changedTouches[0]
+    tap=e.touches.length===1?{id:finger.identifier,x:finger.clientX,y:finger.clientY}:null
+  },{passive:true})
+  button.addEventListener('touchmove',e=>{
+    if(e.touches.length!==1)tap=null
+    else track(e)
+  },{passive:true})
+  button.addEventListener('touchcancel',()=>{tap=null},{passive:true})
+  button.addEventListener('touchend',e=>{
+    track(e)
+    const ok=tap&&e.touches.length===0
+    tap=null
+    if(!ok||!e.cancelable)return
+    // Suppress the delayed native click before hiding the overlay. Mouse,
+    // keyboard and non-cancelable events keep the ordinary click handler.
+    e.preventDefault()
+    button.click()
+  },{passive:false})
+}
 // A native range can jump to the touched position before a scroll starts.
 // Preview relative motion and only commit a completed horizontal touch drag.
 function bindOffsetRange(range,display,commit){
@@ -1436,6 +1465,7 @@ function startFish(host,island){
   $('toPrefs').onclick=()=>show('prefs')
   for(const b of $('tabs').children)b.onclick=()=>category(b.dataset.cat)
   dom.querySelectorAll('.close').forEach(b=>b.onclick=close)
+  bindBalanceClose($('think').querySelector('.close'))
   panel.onpointerenter=()=>clearTimeout(popupTimeout);panel.onpointerleave=timer
   $('size').value=cfg.size;$('zoom').textContent=cfg.size+'%'
   $('size').oninput=e=>{
