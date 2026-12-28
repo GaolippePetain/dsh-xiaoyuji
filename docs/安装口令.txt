@@ -2,5 +2,5 @@
 用 plugin_manager 的 list_bundles 检查是否已有 dsh-xiaoyuji 或旧版 dsh-xiaoyu。
 如已安装，报告版本和启用状态，不覆盖、不重复安装。
 如未安装，用 install_bundle，设置 enabled 为 true，target 使用下一行的完整地址。
-https://raw.githubusercontent.com/GaolippePetain/dsh-xiaoyuji/v6.15.0/downloads/dsh-xiaoyuji-6.15.0.tgz
+github:GaolippePetain/dsh-xiaoyuji#eef5fb7bff75a9d6378e5a8662879ce7933a3356
 保留其他插件和配置，不批准额外构建脚本。完成后核对版本、启用状态和是否需重启。

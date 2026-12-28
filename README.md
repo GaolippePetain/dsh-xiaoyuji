@@ -12,10 +12,10 @@
 
 ## 安装口令
 
-**电脑端免 Git 安装**　打开 DeepSeek Harness 的 **插件 → 添加插件**，把下面一整行粘进去，点 **安装 → 立即启用**。这条口令固定安装 6.15.0，仍需能连接 GitHub。
+**电脑端免 Git 安装**　打开 DeepSeek Harness 的 **插件 → 添加插件**，把下面一整行粘进去，点 **安装 → 立即启用**。请保留 # 和后面的完整提交号。这样能跳过 Git 查询，直接下载 6.15.0，仍需能连接 GitHub。
 
 ```text
-https://raw.githubusercontent.com/GaolippePetain/dsh-xiaoyuji/v6.15.0/downloads/dsh-xiaoyuji-6.15.0.tgz
+github:GaolippePetain/dsh-xiaoyuji#eef5fb7bff75a9d6378e5a8662879ce7933a3356
 ```
 
 **连不上 GitHub？** 可以请朋友把上面的 `.tgz` 发给你。把文件保存在固定位置，在同一个输入框粘贴它在这台电脑上的完整路径，去掉首尾引号。看到 `ERR_PNPM_GIT_RESOLVE_FAILED` 时也可以用这个办法。
@@ -30,7 +30,7 @@ https://raw.githubusercontent.com/GaolippePetain/dsh-xiaoyuji/v6.15.0/downloads/
 用 plugin_manager 的 list_bundles 检查是否已有 dsh-xiaoyuji 或旧版 dsh-xiaoyu。
 如已安装，报告版本和启用状态，不覆盖、不重复安装。
 如未安装，用 install_bundle，设置 enabled 为 true，target 使用下一行的完整地址。
-https://raw.githubusercontent.com/GaolippePetain/dsh-xiaoyuji/v6.15.0/downloads/dsh-xiaoyuji-6.15.0.tgz
+github:GaolippePetain/dsh-xiaoyuji#eef5fb7bff75a9d6378e5a8662879ce7933a3356
 保留其他插件和配置，不批准额外构建脚本。完成后核对版本、启用状态和是否需重启。
 ```
 
