@@ -1,0 +1,199 @@
+/* Preview the actual artwork used on the balance card. */
+.balloon{display:none;pointer-events:none}
+#papers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:8px 0 12px}
+#papers button{border:1px solid transparent;background:#eef2f9;color:#4a5f7f;border-radius:10px;display:grid;justify-items:center;gap:4px;padding:7px 0 5px;font-size:12px;font-weight:600;line-height:1.35}
+#papers button:hover{background:#e3ebfd}
+#papers button[aria-pressed=true]{border-color:#3967de;background:#e0eaff;color:#1647ad}
+#papers .balloon{display:block;width:39px;height:31px}
+#papers [data-paper=clear] .balloon{background:white;mask:var(--art-clear) center / 100% 100% no-repeat}
+#papers [data-paper=clear]{filter:drop-shadow(0 1px 1px #16296f12)}
+[data-paper=ink]>.balloon{background:var(--art-ink) center / 100% 100% no-repeat}
+[data-paper=cloud]>.balloon{background:var(--art-cloud) center / 100% 100% no-repeat}
+[data-paper=night]>.balloon{background:linear-gradient(145deg,#243d65 4%,#101d37 88%);mask:var(--art-night) center / 100% 100% no-repeat}
+#panel.silhouette:has(>#think[data-shape=bubble]){filter:drop-shadow(0 2px 3px #0c19351e) drop-shadow(0 8px 14px #08193921)}
+#panel.silhouette:has(>#think[data-paper=night]){filter:drop-shadow(0 0 1px #deefffbd) drop-shadow(0 6px 10px #00113252)}
+#think[data-shape=bubble]{
+  --ink:#172e54;--label:#4a5b77;--valley:#007062;--peak:#914712;--accent:#204fbe;--warn:#b04718;
+  --zoom:1;--margin:7.6cqw;--above:6.2cqw;--under:6cqw;--text:6.35cqw;--large:18.5cqw;
+  --cross-x:4cqw;--cross-y:4cqw;--cross-size:10.8cqw;
+  width:min(calc(var(--bubble)*var(--zoom)),calc(100vw - 14px),calc(100vh - 68px));
+  pointer-events:auto;aspect-ratio:auto;font-variant-numeric:tabular-nums
+}
+#think[data-shape=bubble]>.balloon{display:block;position:absolute;inset:0}
+/* Separate the tip of the Bootstrap speech balloon so it follows the pet at the viewport edge. */
+#think[data-paper=clear]>.balloon::before,#think[data-paper=clear]>.balloon::after{content:"";position:absolute;background:white}
+#think[data-paper=clear]>.balloon::before{inset:0;mask:var(--art-clear) center top / 100% 133.33333% no-repeat}
+#think[data-paper=clear]>.balloon::after{width:50%;height:5.9cqw;left:var(--tail);translate:-50% 0;top:calc(100% - .8px);mask:var(--art-clear) center bottom / 100% 400% no-repeat}
+#panel.below #think[data-paper=clear]>.balloon::after{bottom:calc(100% - .8px);top:auto;transform:scaleY(-1)}
+#panel.side #think[data-paper=clear]>.balloon::after{display:none}
+#panel.tailRight #think:not([data-paper=clear],[data-paper=thought-frame])>.balloon{scale:-1 1}
+#panel.below #think:not([data-paper=clear],[data-paper=thought-frame])>.balloon{transform:scaleY(-1)}
+#panel.below #think[data-shape=bubble]:not([data-paper=thought-frame]) #reading{padding-block:var(--under) var(--above)}
+#think[data-shape=bubble] .outline{display:none}
+#think[data-shape=bubble] .close{right:var(--cross-x);top:var(--cross-y);width:var(--cross-size);height:var(--cross-size);font-size:calc(var(--cross-size)*.79);color:var(--label);font-weight:400;background:transparent}
+#think[data-shape=bubble] .close:is(:hover,:focus-visible){background:#829abd33;color:var(--ink)}
+#think[data-shape=bubble] #reading{position:relative;inset:auto;align-items:stretch;gap:1.7cqw;width:100%;padding:var(--above) var(--margin) var(--under);font-size:var(--text);color:var(--ink)}
+#think[data-shape=bubble] #sum .flat{color:var(--label);font-weight:600;gap:.5cqw}
+#think[data-shape=bubble].short #sum .flat>span{color:var(--warn)}
+#think[data-shape=bubble] #sum strong{display:block;width:max-content;flex:none;font-size:var(--large);font-weight:700;color:var(--ink);line-height:1.16;letter-spacing:-.045em}
+#think[data-shape=bubble] #sum strong.currency::first-letter{font-size:.69em;letter-spacing:0}
+#think[data-shape=bubble] :is(#spent,#rate) .flat{justify-content:space-between;color:var(--label);font-weight:500;line-height:1.45}
+#think[data-shape=bubble] #spent.problem .flat{overflow-wrap:anywhere;justify-content:center;color:var(--warn)}
+#think[data-shape=bubble] :is(#spent,#rate) strong{font-size:1.04em;font-weight:650;color:var(--ink)}
+#think[data-shape=bubble] #rate strong{color:var(--valley)}
+#think[data-shape=bubble] #rate.peak strong{color:var(--peak)}
+#think[data-shape=bubble] #rate strong::after{content:"›";padding-left:.42em}
+#think[data-shape=bubble] #low{justify-content:space-between;gap:1cqw;font-size:var(--text);font-weight:550;margin-top:1cqw}
+#think[data-shape=bubble] #low button{color:var(--label)}
+#think[data-shape=bubble] #low a{color:var(--accent);font-weight:700}
+/* The original hand-inked oval. Leave the corners empty so the lower
+   actions and the close button sit well within the white centre. */
+#papers [data-paper=thought-frame]>.balloon{background:var(--art-thought-frame) center/100% 100% no-repeat}
+#papers [data-paper=thought-frame]>.balloon{background-size:contain}
+/* Use the author's alpha twice. The inner copy leaves just a fine rim,
+   independent of the source image's much heavier brush at full scale. */
+#think[data-paper=thought-frame]>.balloon::before,
+#note:is(.thought,:not(.imageOnly)) .puff::before{
+  content:"";position:absolute;inset:var(--line-width,3px);pointer-events:none;
+  background:#fff;mask:var(--art-thought-frame) center/100% 100% no-repeat
+}
+#think[data-paper=thought-frame]>.balloon::before,
+#note:is(.thought,:not(.imageOnly)) .puff::before{z-index:-1}
+/* Keep the same outer contour even at small sizes with a heavy line.
+   The ink and paper share the original alpha mask. Neither changes layout. */
+.rim{display:none}
+#think[data-paper=thought-frame]>.balloon,
+#note:is(.thought,:not(.imageOnly)) .puff{isolation:isolate}
+#think[data-paper=thought-frame]>.balloon>.rim,
+#note:is(.thought,:not(.imageOnly)) .puff>.rim{
+  display:block;position:absolute;inset:0;z-index:-2;pointer-events:none;
+  background:var(--stroke-color,#272e46);mask:var(--art-thought-frame) center/100% 100% no-repeat
+}
+.strokeSlider span,.strokeSlider output{white-space:nowrap}
+.strokeSlider output{flex:0 0 40px;font-variant-numeric:tabular-nums}
+@media (max-width:320px){label.strokeSlider{gap:6px}}
+.strokeSlider input[type=range]{min-width:54px;flex-shrink:1}
+#position .strokeSlider{font-size:13px}
+.strokePalette{display:flex;align-items:center;gap:7px;font-size:13px}
+.strokePalette label{flex:1;min-width:0;cursor:pointer}
+#position .strokePalette label{margin:0}
+.strokePalette input[type=color]{appearance:none;cursor:pointer;background:white;border:1px solid #cbd6eb;border-radius:8px;padding:3px;width:34px;height:26px}
+.strokePalette input::-webkit-color-swatch-wrapper{padding:0}
+.strokePalette input::-webkit-color-swatch{border:0;border-radius:4px}
+.strokePalette .colorHex{cursor:text;font:600 12px/1.5 Consolas,monospace;text-align:center;color:#253959;border-radius:6px;border:1px solid #d8e0ef;width:67px;min-width:0;padding:3px 2px;background:white;user-select:text}
+.strokePalette button{font:inherit;color:#3159b2;border-radius:7px;padding:4px 6px;background:#f1f5ff;white-space:nowrap}
+.strokePalette button:hover{background:#e4edff}
+@media(max-width:320px){
+  .strokePalette{gap:4px}
+  #prefs .strokePalette label,#position .strokePalette label{font-size:12px;white-space:nowrap}
+  .strokePalette input[type=color]{width:28px}
+  .strokePalette button{padding:4px}
+  .strokePalette .colorHex{width:60px}
+  #prefs label:has(input[type=range]){gap:6px}
+  #prefs label:has(input[type=range]) span{white-space:nowrap}
+  #prefs input[type=range]{min-width:42px;flex:1}
+}
+/* The centre of the drawn oval gives the balance and its sticker the
+   most room. Each successive row follows the narrowing lower arc. */
+#think[data-paper=thought-frame]{
+  --zoom:1.25;--margin:9.8cqw;--above:6.6cqw;--under:7.95cqw;--text:5.45cqw;--large:19cqw;
+  --ink:#202d4b;--label:#4d5d7a;--warn:#ad411e;--cross-x:16.2cqw;--cross-y:8cqw;--cross-size:7cqw
+}
+#think[data-paper=thought-frame] #reading{gap:.64cqw;align-items:center}
+#think[data-paper=thought-frame] #sum{padding-bottom:1.3cqw;margin-bottom:.45cqw}
+#think[data-paper=thought-frame] #sum::before{
+  content:"";position:absolute;inset:auto 0 0;height:1px;
+  background:linear-gradient(90deg,transparent,#cdd6e7 15% 85%,transparent)
+}
+#think[data-paper=thought-frame] #sum .flat{gap:.28cqw}
+#think[data-paper=thought-frame] #sum .flat>span{font-weight:650;font-size:5.45cqw;line-height:6.32cqw}
+#think[data-paper=thought-frame] #sum strong{line-height:18.4cqw;position:relative;top:1.05cqw}
+#think[data-paper=thought-frame] #sum strong:not(.currency){font-size:11.5cqw;top:0;letter-spacing:0}
+#think[data-paper=thought-frame] #sum:not(.noArt) strong{align-self:flex-start;margin-left:.7cqw}
+#think[data-paper=thought-frame] #sum:not(.noArt)::after{
+  content:"";position:absolute;right:1.4cqw;bottom:1.45cqw;width:31%;height:17.7cqw;
+  background:var(--face) center/contain no-repeat;pointer-events:none
+}
+#think[data-paper=thought-frame] #spent{width:75cqw}
+#think[data-paper=thought-frame] #rate{width:clamp(55cqw,calc(72cqw - 5 * var(--line-width,3px)),64cqw)}
+#think[data-paper=thought-frame].short #spent{width:77cqw}
+#think[data-paper=thought-frame].short #rate{width:71cqw}
+#think[data-paper=thought-frame] :is(#spent,#rate) .flat{line-height:1.33}
+#think[data-paper=thought-frame] #spent.problem{width:68cqw}
+#think[data-paper=thought-frame] #low{width:57cqw;gap:5cqw;justify-content:center;margin-top:.3cqw;font-size:4.9cqw}
+#think[data-paper=thought-frame] #low button{font-weight:500}
+#think[data-paper=thought-frame] #low a{color:#1d4aae}
+/* Both ink layers follow the supplied dot silhouette. Keep the white
+   centre at 6px so heavy lines never turn the ring into a solid disc. */
+#sea{--dot-size:calc(6px + 2 * var(--line-width,3px))}
+.dot{display:none}
+#think[data-paper=thought-frame]>.balloon>.dot,
+#note:is(.thought,:not(.imageOnly)) .puff>.dot{
+  display:block;position:absolute;pointer-events:none;
+  width:var(--dot-size);height:var(--dot-size);background:var(--stroke-color,#272e46);
+  top:calc(100% + 2px);left:clamp(32%,var(--tail),68%);transform:translateX(-50%);
+  mask:var(--art-dot) center/100% 100% no-repeat
+}
+.dot::before{
+  content:"";position:absolute;inset:var(--line-width,3px);
+  background:white;mask:var(--art-dot) center/100% 100% no-repeat
+}
+#panel.below #think[data-paper=thought-frame]>.balloon>.dot,
+#note:is(.thought,:not(.imageOnly)).below .puff>.dot{top:auto;bottom:calc(100% + 2px)}
+#panel.side #think[data-paper=thought-frame]>.balloon>.dot{display:none}
+#note:is(.thought,:not(.imageOnly)).side .puff>.dot{inset:54% auto auto calc(100% + 2px);transform:translateY(-50%)}
+#note:is(.thought,:not(.imageOnly)).side.towardLeft .puff>.dot{left:auto;right:calc(100% + 2px)}
+#sizer:has(#think[data-paper=thought-frame])::after{top:calc(100% + var(--dot-size) + 7px)}
+#think[data-paper=clear] #sum .flat{align-items:flex-start}
+#think[data-paper=clear] #sum{padding-bottom:3.6cqw;border-bottom:1px solid #dfe6f0;margin-bottom:1.5cqw}
+#think[data-paper=clear] #sum:not(.noArt)::after{content:"";position:absolute;bottom:1.2cqw;right:0;width:35%;height:24cqw;background:var(--face) center / contain no-repeat;pointer-events:none}
+#think:is([data-paper=night],[data-paper=ink],[data-paper=cloud]) #sum:not(.noArt) strong::after{content:"";display:inline-block;width:1.26em;height:1em;margin-left:.27em;vertical-align:-.135em;background:var(--face) center / contain no-repeat}
+#think[data-paper=clear] #low{margin-top:2.7cqw}
+#think[data-paper=clear] #low a{padding:2.2cqw 6.3cqw;border-radius:4.4cqw;background:var(--accent);color:white;font-weight:600}
+#think[data-paper=clear] #low a:hover{background:#153b98;text-decoration:none}
+#think[data-paper=night]{
+  --zoom:1.19;--margin:18cqw;--above:11.6cqw;--under:17cqw;--text:5.15cqw;--large:14.9cqw;
+  --ink:#fff;--label:#cfdefb;--valley:#7fe3d8;--peak:#ffc692;--accent:#a7d9ff;--warn:#ffca96;
+  --cross-x:19cqw;--cross-y:12.6cqw;--cross-size:8.5cqw
+}
+#think[data-paper=ink]{
+  --zoom:1.32;--margin:19cqw;--above:14.6cqw;--under:23cqw;--text:4.95cqw;--large:13.3cqw;
+  --cross-x:16.7cqw;--cross-y:13.7cqw;--cross-size:8.2cqw
+}
+#think[data-paper=cloud]{
+  --zoom:1.43;--margin:22cqw;--above:12.5cqw;--under:29cqw;--text:4.6cqw;--large:12.8cqw;
+  --cross-x:23cqw;--cross-y:13.3cqw;--cross-size:8cqw;
+  --ink:#42324a;--label:#685565;--accent:#703c92
+}
+#panel.below #think:is([data-paper=night],[data-paper=ink],[data-paper=cloud]) .close{top:var(--under)}
+#think:is([data-paper=night],[data-paper=ink],[data-paper=cloud]) #low{justify-content:center;gap:5.2cqw;font-size:calc(var(--text)*.94)}
+#think:is([data-paper=night],[data-paper=ink],[data-paper=cloud]) #sum .flat{gap:0}
+#think:is([data-paper=night],[data-paper=ink],[data-paper=cloud]) #reading{gap:1.1cqw}
+
+#faceSettings{display:flex;align-items:center;justify-content:space-between;width:100%;padding:4px 10px;min-height:38px}
+#faceSettings span{display:flex;gap:5px;margin-left:auto;margin-right:10px}
+#faceSettings img{height:30px;width:33px;object-fit:contain}
+#faceGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-block:10px}
+#faceGrid button{display:grid;justify-items:center;align-content:center;color:#3d5788;border-radius:10px;background:#f3f6fc;border:1px solid transparent;min-height:65px;font-size:11px}
+#faceGrid img{width:46px;height:41px;object-fit:contain;margin-bottom:2px}
+#faceGrid button:hover{background:#eaf0fe}
+#faceGrid button[aria-pressed=true]{background:#e6edff;border-color:#3162dc;color:#1344aa;font-weight:600}
+#faces #faceDone{margin-top:10px;width:100%}
+#sizer{position:absolute;left:0;top:0;z-index:4;width:max-content;transform:translate3d(var(--x),var(--y),0) scale(var(--fit,1));transform-origin:top left;filter:drop-shadow(0 5px 12px #09163335);--tail:50%}
+#sizer,#sizer *,#sizer #think::before{pointer-events:none!important;animation:none!important}
+/* Scale the whole live panel so pointer coordinates, shadow and entrance
+   animation all follow it. Keep the preview's dimensions label legible. */
+#panel.silhouette{transform-origin:0 0;transform:translate3d(var(--x),var(--y),0) scale(var(--wallet-scale,1))}
+#sizer #think{transform-origin:0 0!important;scale:var(--preview-scale,1)}
+#sizer::after{position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 16px);content:attr(data-size);white-space:nowrap;color:white;background:#162c50ef;font:600 13px/24px "Segoe UI","Microsoft YaHei",sans-serif;border-radius:8px;padding:0 9px}
+/* Keep the tip fixed while the rest of the balloon softly settles. */
+#panel #think[data-shape=bubble]{transform-origin:var(--tail) 100%;animation:billow .38s cubic-bezier(.25,.65,.3,1)}
+#panel.below #think[data-shape=bubble]{transform-origin:var(--tail) 0}
+#panel.side #think[data-shape=bubble]{transform-origin:var(--tail) 50%}
+@keyframes billow{
+  0%{opacity:0;transform:scale(.82,.76)}
+  55%{opacity:1;transform:scale(1.018,1.037)}
+  78%{transform:scale(.997,.988)}
+  100%{opacity:1;transform:scale(1)}
+}
+

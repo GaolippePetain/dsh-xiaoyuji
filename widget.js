@@ -1,0 +1,1687 @@
+// Independent DSH renderer. Optional answer reactions are handled in task-state.js.
+const mountId = 'dsh-xiaoyu-pet'
+const field = '[data-composer-input],[data-composer-card],[data-composer-seat],textarea,[role="textbox"][aria-multiline="true"],[contenteditable="true"]'
+const ready = () => demo || !!document.getElementById('root')?.querySelector(field)
+function startFish(){
+  if(document.getElementById(mountId)) return
+  if(!document.body || !ready()) {setTimeout(startFish,700);return}
+  const container=document.createElement('div')
+  container.id=mountId
+  const dom=container.attachShadow({mode:'open'})
+  const $=id=>dom.getElementById(id)
+  const strokeSlider=(id,label)=>'<label class="strokeSlider" title="调节原画余额框、对话和思考气泡的边线">'+
+    '<span>'+label+'</span><input id="'+id+'" aria-label="'+label+'" type="range" min="1" max="8" step="0.5">'+
+    '<output id="'+id+'Out" for="'+id+'"></output></label>'
+  const initialStroke='#272e46'
+  const colorRow=id=>'<div class="strokePalette"><label for="'+id+'">气泡边框颜色</label>'+
+    '<input type="color" id="'+id+'" title="选择边框和小圆圈的颜色">'+
+    '<input class="colorHex" type="text" id="'+id+'Hex" aria-label="十六进制边框颜色" title="输入 6 位颜色值" maxlength="7" spellcheck="false" autocomplete="off">'+
+    '<button id="'+id+'Reset" title="恢复原画边框颜色">原色</button></div>'
+  const closeBtn='<button class="icon close" aria-label="关闭">×</button>'
+  const skins={board:'举牌','ponder-pet':'托腮·无泡',ponder:'托腮·有泡',doll:'鱼娃娃',solid:'纯色',nod:'点头',like:'点赞',yay:'耶',what:'纳尼',catch:'接住你',limit:'限额了',tag:'介绍',stand:'立绘',expert:'专业',xmas:'圣诞'}
+  // Coordinates follow the 1500 × 1000 cutout. Each baseline starts on
+  // the rolled left edge and straightens out near the character's sleeve.
+  // Paired paths reserve an extra row when the reminder is visible.
+  const paths={
+    caption:['M485 375 C589 335 671 349 807 309','M335 603 Q412 550 535 536'],
+    total:['M348 529 C456 459 583 459 972 382','M359 517 C463 440 568 420 970 371'],
+    spent:['M545 516 C673 480 806 484 948 478','M541 490 C671 461 758 450 948 445'],
+    rate:['M536 567 C664 531 797 538 948 533','M530 545 C659 515 788 501 948 497'],
+    rule:['M550 461 C672 445 786 438 948 430','M550 449 C679 419 815 409 948 403']
+  }
+  paths.used=paths.spent
+  paths.time=paths.rate
+  function lettering(box,rows){
+    return '<svg class="ink" viewBox="'+box+'" aria-hidden="false">'+rows.map(([id,text,end])=>
+      '<defs><path id="'+id+'Arc" d="'+paths[id][0]+'"/></defs>'+
+      '<text class="flow"'+(end?' text-anchor="end"':'')+'><textPath startOffset="'+(end?'100%':'0%')+'" href="#'+id+'Arc">'+text+'</textPath></text>'
+    ).join('')+'</svg>'
+  }
+  const sumInk=lettering('300 250 700 280',[
+    ['caption','<tspan class="brand">DeepSeek </tspan><tspan id="caption">余额</tspan>'],
+    ['total','<tspan id="total">···</tspan>']
+  ])
+  const usedInk=lettering('400 390 570 165',[
+    ['spent','<tspan id="usedLabel"></tspan><tspan class="brief" aria-hidden="true">今日</tspan>'],['used','<tspan id="usedValue"></tspan>',true]
+  ])
+  const timeInk=lettering('490 480 495 100',[
+    ['rate','<tspan id="band"></tspan><tspan id="remain">剩余</tspan>'],
+    ['time','<tspan id="clock"></tspan>&#8201;›',true]
+  ])
+  dom.innerHTML='<style>'+styles+'</style>'+
+    '<div id="sea">'+
+      '<div id="dive" hidden><div class="portrait"><canvas width="96" height="120"></canvas><img alt="" hidden src="'+layers.head1+'"></div><span></span><img id="diveEmoji" hidden alt=""><small></small></div>'+
+      '<div id="pet"><canvas width="480" height="600"></canvas>'+
+        '<button id="hit" aria-label="小鱼机，轻点互动，按住拖动"></button>'+
+        '<div id="dock"><button id="wallet" title="查看余额和今日用量" aria-label="查看余额">¥</button>'+
+        '<button id="magic" title="快捷动作" aria-label="快捷动作">✦</button>'+
+        '<button id="more" aria-label="小鱼机设置" title="小鱼机设置"><i></i><i></i><i></i></button></div></div>'+
+      '<div id="panel" hidden>'+
+        '<section id="think" aria-label="DeepSeek 账户余额">'+
+          '<i class="balloon" aria-hidden="true"><i class="rim"></i><i class="dot"></i></i><img class="outline" alt="" draggable="false" src="'+layers.tide+'">'+closeBtn+
+          '<div id="reading">'+
+            '<div id="sum" aria-live="polite">'+sumInk+
+              '<svg class="ink fold" viewBox="300 250 700 280" aria-hidden="true"><path id="ruleArc" d="'+paths.rule[0]+'"/></svg></div>'+
+            '<div id="spent">'+usedInk+'</div>'+
+            '<button id="rate" title="展开峰谷单价">'+timeInk+'</button>'+
+            '<div id="low" hidden><span id="notice" role="status"></span><button id="later" title="30 分钟后提醒" aria-label="30 分钟后提醒">稍后提醒</button>'+
+              '<a id="topUp" href="https://platform.deepseek.com/top_up" target="_blank" rel="noopener noreferrer">去充值 ↗</a></div>'+
+          '</div></section>'+
+        '<section id="quick" class="sheet" aria-label="快捷动作" hidden><header><span>来玩吧</span>'+closeBtn+'</header>'+
+          '<div id="favorites"></div><div id="shortcuts"><button id="pin"></button><button id="allActs">全部动作 ›</button></div></section>'+
+        '<section id="price" class="sheet" hidden><header><button id="back" class="icon" aria-label="返回余额">‹</button>'+
+          '<span>峰谷单价</span>'+closeBtn+'</header><div id="next"></div>'+
+          '<div class="caption">人民币 / 百万 tokens</div>'+
+          '<table><thead><tr><th>模型</th><th>时段</th><th>命中</th><th>未命中</th><th>输出</th></tr></thead><tbody></tbody></table>'+
+          '<div class="caption">命中与未命中均指输入缓存。北京时间工作日 09–12 时、14–18 时为峰价，周末和法定节假日全天谷价。</div></section>'+
+        '<section id="prefs" class="sheet" hidden><header><span>小鱼机</span><div class="credit">设定来源 <strong>未腐化 UNROT</strong></div>'+closeBtn+'</header>'+
+          '<div class="switch" role="group" aria-label="切换形象"><button id="twoD" aria-pressed="true">2D 原画</button><button id="threeD" aria-pressed="false">3D 模型</button><button id="staticD" aria-pressed="false">静图</button></div>'+
+          '<div class="actions"><button id="wardrobe" class="action">静图与头像</button><button id="pickThinking" class="action">思考栏配图</button></div>'+
+          '<label id="tapRow"><span>左键单击直接看余额</span><input id="tapBalance" type="checkbox"></label>'+
+          '<label id="railRow" hidden><span>静图松手后贴边</span><input id="rail" type="checkbox"></label>'+
+          '<label id="flipRow" hidden><span>静图换边自动翻转</span><input id="flip" type="checkbox"></label>'+
+          '<div id="loadHint" role="status" hidden></div>'+
+          '<div id="frameStats" class="caption" hidden title="按最近一秒的模型绘制次数估算。行走值保留到下次散步更新。"></div>'+
+          '<input type="file" accept=".vrm" id="modelFile" hidden>'+
+          '<button class="action" id="chooseModel" hidden>选择小鱼机的 .vrm 文件</button>'+
+          '<button class="action" id="forgetModel" hidden>移除本机保存的 3D 副本</button>'+
+          '<label><span>桌宠大小</span><input id="size" type="range" min="65" max="155" step="5"><output id="zoom"></output></label>'+
+          '<label id="bounceRow"><span>回弹幅度</span><input id="spring" type="range" min="0" max="200" step="5"><output id="springValue"></output></label>'+
+          '<div class="part"><label><span>余额框大小</span><input id="cardSize" type="range" min="0" title="0% 隐藏余额框，可用方向键微调" max="160" step="1"><output id="cardZoom"></output></label>'+
+          strokeSlider('strokeWidth','气泡边框粗细')+colorRow('strokeColor')+
+          '<div class="actions"><button class="action" id="placement">样式与位置</button><button class="action" id="viewWallet">查看余额</button></div></div>'+
+          '<div id="perfOpts"><label><span>3D 流畅优先</span><input id="fast" type="checkbox"></label><div class="caption">显示 3D 时减轻壁纸和玻璃模糊，关闭即可恢复。</div></div>'+
+          '<label><span>自主活动</span><input id="autowalk" type="checkbox"></label>'+
+          '<div id="walkHelp" class="caption"></div>'+
+          '<label><span>沉浸模式</span><input id="immersion" type="checkbox" aria-describedby="immersionHelp"></label>'+
+          '<div id="immersionHelp" class="caption">空闲 1 分钟后缩小、变淡。鼠标靠近时恢复。</div>'+
+          '<label><span>桌宠跟着思考</span><input id="thinkPet" type="checkbox"></label>'+
+          '<label id="thinkStickerRow"><span>思考时冒出表情气泡</span><input id="thinkSticker" type="checkbox" aria-describedby="thoughtHelp"></label>'+
+          '<label id="thoughtScale"><span>思考气泡大小</span><input id="thoughtSize" type="range" min="70" max="150" step="5"><output id="thoughtZoom" for="thoughtSize"></output></label>'+
+          '<div class="caption" id="thoughtHelp">2D、3D 的托腮气泡会陪到回复结束。托腮静图自带的字泡随人物缩放。</div>'+
+          '<div class="part" id="symbolPrefs"><label><span>3D 自动表情</span><input id="symbols" type="checkbox"></label>'+
+          '<div class="caption">思考时转圈，余额提醒时冒出感叹号，完成时戴眼镜。</div>'+
+          '<div id="matchOptions"><label><span>按回答内容换表情</span><input id="replyMood" type="checkbox"></label>'+
+          '<div class="caption">仅在 3D 模式下，本地匹配本轮最终回答的关键词。不保存、不上传。</div></div></div>'+
+          '<label><span>思考栏小鱼机</span><input id="styleThink" type="checkbox"></label>'+
+          '<div class="actions"><button id="soundSettings" class="action">音效与铃声</button><button id="gestures" class="action">手势设置</button></div>'+
+          '<div class="actions"><button id="editPhrases" class="action">台词与完成提示</button><button id="editFont" class="action">自定义字体</button></div>'+
+          '<div class="actions"><button id="playroom" class="action primary">动作与台词</button><button class="action" id="mini">收成头像</button></div>'+
+          '<label><span>互动时说话</span><input id="chatty" type="checkbox"></label>'+
+          '<label><span>偶尔主动说话</span><input id="idleChat" type="checkbox"></label>'+
+          '<label><span>对话与思考台词配图</span><input id="stickers" type="checkbox"></label>'+
+          '<label><span>低余额提醒</span><input id="alertOn" type="checkbox"></label>'+
+          '<div id="alertPrefs"><label><span>余额不高于</span><input id="threshold" type="number" min="0" max="99999" step=".01" aria-label="低余额提醒金额">元</label>'+
+          '<div class="caption">每 30 分钟提醒一次，降到 1 元和耗尽时会提前提醒。</div></div>'+
+          '<label><span>靠近边缘时吸附</span><input id="snap" type="checkbox"></label>'+
+          '<label id="typeRow"><span>连续输入时轻轻回应</span><input id="typing" type="checkbox"></label>'+
+          '<div class="actions"><button class="action" id="home">回到右下角</button></div>'+
+          '<div class="caption">靠近我，点 ¥ 看余额，点 ✦ 选动作。按住可以把我提起来。</div></section>'+
+        '<section id="art" class="sheet" hidden><header><button class="icon" id="artBack" aria-label="返回设置">‹</button><span>小鱼机图册</span>'+closeBtn+'</header>'+
+          '<div class="switch" id="artTabs"><button data-kind="skin">静图</button><button data-kind="miniIcon">收起头像</button><button data-kind="thinkArt">思考栏</button></div>'+
+          '<div id="artGrid"></div><div class="caption" id="artTip"></div>'+
+          '<div id="fileTools" hidden><input hidden type="file" id="artFile" accept="image/png,image/jpeg,image/webp,image/gif">'+
+          '<div class="actions"><button class="action" id="uploadPic">选择本机图片</button><button class="action" id="clearPic">移除自选图</button></div></div>'+
+          '<button class="action wide" id="applyArt">完成</button></section>'+
+        '<section id="position" class="sheet" hidden><header><button class="icon" id="posBack" aria-label="返回设置">‹</button><span>余额框</span>'+closeBtn+'</header>'+
+          '<div class="switch" id="frames"><button data-shape="bubble">气泡</button><button data-shape="tide">鱼尾环抱</button></div>'+
+          '<div id="papers" role="group" aria-label="气泡样式" hidden></div>'+
+          '<button id="faceSettings" class="action" hidden>余额表情<span></span>›</button>'+
+          '<label id="boardHint" hidden><span>举牌时点 ¥ 放大原牌</span><input type="checkbox" id="zoomSign"></label>'+
+          '<label><span>大小</span><input type="range" id="scaleCard" min="0" title="0% 隐藏余额框，可用方向键微调" max="160" step="1"><output id="scaleOut"></output></label>'+
+          strokeSlider('strokeAdjust','边框粗细')+colorRow('strokeTint')+
+          '<label><span>左右位置</span><input type="range" id="cardX"><output id="outX"></output></label>'+
+          '<label><span>上下位置</span><input type="range" id="cardY"><output id="outY"></output></label>'+
+          '<div class="caption">0% 隐藏余额框。方向键或滚轮每次调 1%，拖动余额框可换位置。</div>'+
+          '<div class="actions"><button class="action" id="zero">位置复原</button><button class="action primary" id="peek">查看效果</button></div></section>'+
+        '<section id="faces" class="sheet" hidden><header><button class="icon" id="faceBack" aria-label="返回余额框">‹</button><span>余额表情</span>'+closeBtn+'</header>'+
+          '<div class="switch" id="faceTabs" role="group" aria-label="余额状态"></div><div class="caption" id="faceInfo" role="status"></div>'+
+          '<div id="faceGrid"></div><input type="file" id="faceFile" hidden accept="image/png,image/jpeg,image/webp,image/gif">'+
+          '<div class="actions"><button class="action" id="facePick">本机图片</button><button class="action" id="faceRemove">移除自选图</button><button class="action" id="faceReset">用默认图</button></div>'+
+          '<div class="caption">每档可单独选图或隐藏，最大 3 MB。仅用于余额气泡。</div>'+
+          '<button class="action primary wide" id="faceDone">完成</button></section>'+
+        '<section id="sound" class="sheet" hidden><header><button class="icon" id="soundBack" aria-label="返回设置">‹</button><span>音效与铃声</span>'+closeBtn+'</header></section>'+
+        '<section id="bind" class="sheet" hidden><header><button class="icon" id="settingsBack" aria-label="返回设置">‹</button><span>手势设置</span>'+closeBtn+'</header>'+
+          '<div class="caption">轻点可按部位回应。摸头时无需按键，只要在头顶来回移动鼠标。</div>'+
+          '<div id="mapping"></div><button id="resetBinds" class="action">恢复默认手势</button></section>'+
+        '<section id="play" class="sheet" hidden><header><button class="icon" id="toPrefs" aria-label="返回设置">‹</button><span>动作与台词</span>'+closeBtn+'</header>'+
+          '<label id="lockRow"><span>保持选中的动作</span><input type="checkbox" id="keep"></label><div class="caption" id="lockInfo"></div>'+
+          '<div id="tryActs"></div><div class="switch" id="tabs"><button data-cat="lines">点击 10</button><button data-cat="idleLines">闲聊 9</button><button data-cat="patLines">摸头 6</button></div>'+
+          '<div id="quotes"></div><div class="caption">点一句就能预览 · 原台词由 DeepSeek 创作</div></section>'+
+      '</div><div id="note" aria-live="polite" hidden><div class="puff"><i class="rim" aria-hidden="true"></i><i class="dot" aria-hidden="true"></i><img id="emote" hidden alt=""><span id="measure"></span><span id="spoken"></span></div></div></div>'
+  const pet=$('pet'), hit=$('hit'), panel=$('panel'), note=$('note'),strip=$('dive')
+  const initialPose=new Image()
+  initialPose.src=layers['mini-frame']
+  const sizer=document.createElement('div')
+  sizer.id='sizer';sizer.inert=true;sizer.hidden=true
+  $('sea').append(sizer)
+  let sizeTimer=0
+  let canvas=pet.querySelector('canvas'),fish=createFish(canvas,layers)
+  const limit=(v,l,r)=>Math.max(l,Math.min(r,v))
+  const key=demo?'xyj-sample-1':'xyj-settings-1'
+  const defaults={single:'balance',double:'dance',hold:'stretch',right:'quick',rub:'pat'}
+  const cfg={x:1,y:1,size:100,cardSize:82,typing:false,typingV2:true,chatty:true,snap:true,mini:false,three:false,board:false,beep:true,volume:46,doneSound:true,lowSound:false,styleThink:true,thinkPet:true,fast:true,autowalk:true,alertOn:true,threshold:5,...defaults}
+  Object.assign(cfg,{paper:'thought-frame',rail:true,flip:true,previousTap:'zone',symbols:true,replyMood:false,fontChoice:'',phraseEdits:{},donePopup:'both',skin:'board',miniIcon:'head1',thinkArt:'model',spring:100,shape:'bubble',keep:false,idleChat:true,stickers:true,
+    faces:{},tideX:0,tideY:0,bubbleX:0,bubbleY:0,boardX:0,boardY:0,
+    bubble67:true,strokeWidth:3,strokeColor:initialStroke,zoomSign:false,immersion:false,thinkSticker:true,thoughtSize:100,signTap:'talk',previousSignTap:'talk',squeezeVolume:-1,finishVolume:-1,lowVolume:-1})
+  if(demo) Object.assign(cfg,{x:innerWidth>650 ? .88 : .63,y:.81,size:120,shape:'bubble',cardSize:82})
+  try {
+    const saved=demo ? null : JSON.parse(localStorage.getItem(key))
+    for(const k of Object.keys(cfg)) if(typeof cfg[k]===typeof saved?.[k]) cfg[k]=saved[k]
+    if(saved&&!saved.bubble67){
+      if(saved.skin==='ponder')cfg.skin='ponder-pet'
+      if(!saved.paper||saved.paper==='clear'){cfg.shape='bubble';cfg.paper='thought-frame'}
+      cfg.bubble67=true
+    }
+    // Earlier installs wrote the old default true on every settings change.
+    if(saved?.typingV2!==true){cfg.typing=false;cfg.typingV2=true}
+    if(saved?.idleChat===undefined&&saved?.chatty===false)cfg.idleChat=false
+  }catch{}
+  cfg.size=limit(cfg.size,65,155)
+  cfg.cardSize=limit(Math.round(cfg.cardSize),0,160)
+  // Keep small type, artwork and the connector in the same coordinate
+  // system. Below the reference size, scale the finished card as a unit.
+  const referenceSize=55
+  const cardScale=()=>Math.min(1,cfg.cardSize/referenceSize)
+  if(!Object.hasOwn(skins,cfg.skin))cfg.skin='board'
+  if(!['head1','solid-icon','doll'].includes(cfg.miniIcon))cfg.miniIcon='head1'
+  if(!['model','live2d','local','head1',...Object.keys(skins)].includes(cfg.thinkArt))cfg.thinkArt='model'
+  if(cfg.shape!=='tide')cfg.shape='bubble'
+  const papers={'thought-frame':'原画',clear:'晴空',night:'夜航',ink:'手绘',cloud:'云朵'}
+  if(!Object.hasOwn(papers,cfg.paper))cfg.paper='thought-frame'
+  $('sea').style.setProperty('--art-dot','url("'+layers['thought-dot']+'")')
+  for(const [key,name] of Object.entries(papers)){
+    $('sea').style.setProperty('--art-'+key,'url("'+layers[key]+'")')
+    const btn=document.createElement('button'),frame=document.createElement('i')
+    frame.className='balloon';frame.setAttribute('aria-hidden','true')
+    btn.dataset.paper=key;btn.append(frame,name)
+    btn.onclick=()=>{cfg.paper=key;if(signView())cfg.zoomSign=false;save();offsetControls()}
+    $('papers').append(btn)
+  }
+  cfg.spring=limit(cfg.spring,0,200)
+  const library=localArtwork(demo)
+  let personal='',artTab='skin'
+  const taskImage=()=>['model','live2d'].includes(cfg.thinkArt)?'':cfg.thinkArt==='local'?personal:layers[cfg.thinkArt==='ponder-pet'?'ponder-face':cfg.thinkArt]
+  cfg.volume=limit(cfg.volume,0,100)
+  const sounds=createPetSounds({demo,volume:cfg.volume,recordings})
+  cfg.threshold=limit(cfg.threshold,0,99999)
+  let reminderStore=null
+  try{if(!demo)reminderStore=localStorage}catch{}
+  const reminders=createReminders(reminderStore)
+  const save=()=>{if(!demo) try{ localStorage.setItem(key,JSON.stringify(cfg)) } catch{}}
+  const face=walletExpressions({$,cfg,save,show,skins,layers,demo})
+  let w,h,x,y,mode='',popupTimeout=0,noteTimeout=0,fadeOver=0
+  let pos,awake=performance.now(),sleep=false,prevTap=0,taps=0,holdTimer,patAt=0
+  let data=null,fetching=null,lastCheck=0,frame=0,snapMotion=null
+  let inputStart=0,lastTyped=-Infinity,lastSignal=-Infinity,editsInRow=0
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  const top=demo?6:44
+  let using3D=false,board=false, modelData=null,switching=false, disposed=false,thinking=false,tasks=null
+  let taskRunning=false,pendingThought=false
+  const models=createPetModel({demo})
+  const modelButtons=()=>{$('forgetModel').hidden=!models.saved;$('forgetModel').disabled=switching}
+  models.ready.then(modelButtons).catch(()=>{})
+  const signView=()=>board&&cfg.skin==='board'&&!cfg.mini
+  const singleAction=()=>signView()?cfg.signTap:cfg.single
+  // Stroke previews temporarily use the original bubble without changing
+  // the saved paper, sign mode or the user's regular balance layout.
+  const previewingStroke=()=>!sizer.hidden&&sizer.dataset.preview==='stroke'
+  const frameKind=()=>previewingStroke()?'bubble':signView()&&cfg.zoomSign?'board':cfg.shape
+  const activePaper=()=>previewingStroke()?'thought-frame':cfg.paper
+  let mx=-1e4,my=-1e4,nearUntil=0,seatY=null,immersed=false
+  const near=()=>performance.now()<nearUntil||(mx>x-w*.13&&mx<x+w*1.13&&my>y-11&&my<y+h+10)
+  const life=companion(cfg,{
+    three:()=>using3D,hidden:()=>cfg.mini||container.hidden||switching,
+    blocked:()=>!!(mode||pos||sleep||thinking||board||immersed),near,
+    box:()=>({x,y,w,h,limitX:innerWidth-w}),
+    face:left=>pet.classList.toggle('mirror',left),
+    pose:(state,phase,pace)=>{
+      if(pet.dataset.behavior!==state)pet.dataset.behavior=state
+      fish.petPose(state,phase,pace)
+    },
+    lane:(dest,py,height,width)=>{
+      // Keep a manually chosen height. Step up near the composer on a low route.
+      if(seatY==null)seatY=py
+      const root=document.getElementById('root')
+      const card=root?.querySelector('[data-composer-card],[data-composer-seat],[data-composer-input]')
+      const rect=card?.getBoundingClientRect()
+      if(rect&&rect.width>150&&rect.top>height+top&&dest+width>rect.left&&dest<rect.right&&seatY+height>rect.top)
+        return limit(rect.top-height+1,top,innerHeight-height)
+      return limit(seatY,top,innerHeight-height)
+    },
+    move:(nx,ny)=>place(nx,ny,true)
+  })
+  const hint=(message='',choose=false)=>{
+    $('loadHint').textContent=message
+    $('loadHint').hidden=!message
+    $('chooseModel').hidden=!choose
+    if(mode==='prefs')align(panel)
+  }
+  function frameStats(){
+    const el=$('frameStats')
+    el.hidden=!using3D
+    if(!using3D)return
+    const {backend,fps,walk}=fish.stats
+    const desc=backend+' · 当前 '+(fps||'…')+' 帧/秒'+(walk?' · 行走 '+walk+' 帧/秒':'')
+    if(el.textContent!==desc)el.textContent=desc
+    const h=fish.stats.history
+    if(h.length)el.title='最近 '+h.length+' 秒行走绘制平均 '+Math.round(h.reduce((a,b)=>a+b,0)/h.length)+' 帧/秒，范围 '+Math.min(...h)+'–'+Math.max(...h)
+  }
+  // Short-lived stylesheet only. The wallpaper manager's preferences are never edited.
+  const light=document.createElement('style')
+  light.textContent='.we-layer .we-media{filter:none!important}'+
+    'body[data-we-glass-page] :is([data-we-surface-plate],[data-we-shell-backdrop]),body[data-we-glass-page] #root#root,body[data-we-glass-page] #root#root *,body[data-we-glass-page] #root#root *::before,body[data-we-glass-page] #root#root *::after{backdrop-filter:none!important}'
+  function tune(){
+    const run=cfg.fast&&using3D&&!demo&&!disposed&&!cfg.mini&&!container.hidden&&!document.hidden&&
+      !!document.querySelector('.we-layer .we-media,body[data-we-glass-page]')
+    if(run&&!light.isConnected)document.head.append(light)
+    else if(!run&&light.isConnected)light.remove()
+  }
+  const reflect=()=>{
+    frameStats()
+    modelButtons()
+    tune()
+    pet.classList.toggle('vrm',using3D)
+    pet.classList.toggle('board',board)
+    pet.classList.toggle('sticker',board&&!signView())
+    $('bounceRow').hidden=!board
+    $('railRow').hidden=!board
+    $('flipRow').hidden=!board
+    $('typeRow').hidden=board
+    $('snap').parentElement.hidden=board
+    $('tapRow').firstElementChild.textContent=signView()?'左键单击刷新牌面':'左键单击直接看余额'
+    $('wardrobe').textContent=board?'换静图 · '+skins[cfg.skin]:'静图与头像'
+    pet.dataset.view=using3D?'3d':board?'static':'2d'
+    $('perfOpts').hidden=!using3D
+    $('symbolPrefs').hidden=!using3D
+    $('autowalk').parentElement.hidden=board
+    $('walkHelp').textContent=board?((cfg.rail?'按住自由拖动，松手贴到较近的一侧。':'松手后停在原地。')+(signView()?'举牌单击可单独设置，点 ¥ 查看详情。':'')):using3D?'会自己散步、坐下休息和歪头。靠近时停步。':'会自己歪头和伸懒腰。思考时头顶有泡泡转圈。'
+    $('twoD').setAttribute('aria-pressed',String(!using3D&&!board))
+    $('staticD').setAttribute('aria-pressed',String(board))
+    $('threeD').setAttribute('aria-pressed',String(using3D))
+    $('staticD').disabled=$('twoD').disabled=$('threeD').disabled=switching
+    if(demo)document.querySelectorAll('[data-set-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.setView===pet.dataset.view)))
+  }
+  async function getModel(file){
+    return modelData=await models.get(file)
+  }
+  async function changeView(use3d,file=null,useBoard=false,skin=cfg.skin){
+    if(switching||disposed)return
+    if(!file&&use3d===using3D&&useBoard===board&&skin===cfg.skin){
+      if(!use3d){hint();cfg.three=false;cfg.board=board;save()}
+      return
+    }
+    switching=true;reflect();hint(use3d?'正在加载小鱼机的 3D 模型…':'正在切换原画…')
+    let engine
+    try{
+      if(use3d)await getModel(file)
+      const fresh=canvas.cloneNode(false)
+      fresh.width=480;fresh.height=600
+      engine=use3d?viewer.create(fresh,modelData):useBoard?createBoard(fresh,layers[skin],{get spring(){return cfg.spring},skin,cloud:layers['ponder-cloud']}):createFish(fresh,layers)
+      engine.setSymbols?.(cfg.symbols)
+      await engine.ready
+      if(disposed){engine.destroy();return}
+      if(pos)finish({pointerId:pos.id},true)
+      const prior=fish
+      if(useBoard)life.hold('')
+      if(mode==='think')close()
+      canvas.replaceWith(fresh)
+      canvas=fresh;fish=engine;using3D=use3d;board=useBoard
+      life.connect(fish,using3D)
+      prior.destroy()
+      cfg.three=use3d;cfg.board=useBoard;cfg.skin=skin;save()
+      fish.setFont?.(typeface.family)
+      layout();tick()
+      life.reset();pet.classList.toggle('mirror',x+w/2<innerWidth/2)
+      wake();if(!thinking)fish.react('happy');hint(use3d&&models.notice||'')
+      tasks?.refresh()
+      if(demo&&file)close()
+    }catch(err){
+      engine?.destroy()
+      const rendererFailed=!!engine
+      if(use3d)modelData=null
+      hint(use3d?(rendererFailed?'3D 渲染未启动，请检查 WebGL 2 或硬件加速。':file?'文件不匹配，请选择小鱼机 v0.3 原版 VRM。':'未读到内置模型，请重新安装或选择原版 VRM。'):'原画加载失败，请重试。',use3d&&!rendererFailed)
+      if(mode==='art')$('artTip').textContent='图片读取失败，请重试。'
+      else if(mode!=='prefs')say([use3d?'3D 暂时不可用，请到设置选择原模型。':'静图读取失败，请重试。'],4000)
+    }finally{
+      switching=false;reflect();tasks?.sync();if(mode==='prefs'||mode==='art')align(panel)
+      offerThought()
+    }
+  }
+  $('twoD').onclick=()=>changeView(false)
+  $('staticD').onclick=()=>changeView(false,null,true)
+  const pickArt=kind=>{
+    artTab=kind
+    const grid=$('artGrid'),tip=$('artTip')
+    for(const b of $('artTabs').children)b.setAttribute('aria-pressed',String(kind===b.dataset.kind))
+    const names=kind==='miniIcon'?{head1:'原头像','solid-icon':'纯色小鱼',doll:'鱼娃娃'}:
+      kind==='thinkArt'?{live2d:'2D 思考',model:'3D 联动',head1:'原头像',...(personal?{local:'自选图'}:{}),...skins}:skins
+    grid.replaceChildren()
+    $('fileTools').hidden=kind!=='thinkArt'
+    $('clearPic').disabled=!personal
+    tip.textContent=kind==='miniIcon'?'选择收起时显示的头像。':kind==='skin'?'托腮·无泡只在思考时冒字，托腮·有泡始终保留原画气泡。':
+      '2D 思考和 3D 联动会随任务播放，不改变主桌宠。也可选静图或 3 MB 内的本机图片。'
+    for(const [id,name] of Object.entries(names)){
+      const b=document.createElement('button'),img=document.createElement('img')
+      b.dataset.art=id;img.draggable=false;img.alt=''
+      img.src=id==='local'?personal:layers[id==='model'?'head1':id==='live2d'?'head2':id]
+      b.setAttribute('aria-pressed',String(id===cfg[kind]&&(kind!=='skin'||board)))
+      b.append(img,name)
+      b.onclick=async()=>{
+        if(switching)return
+        if(kind==='skin')await changeView(false,null,true,id)
+        else{
+          cfg[kind]=id
+          if(kind==='thinkArt'){
+            reflectPreviewArt()
+            $('styleThink').checked=cfg.styleThink=true;tasks?.refresh()
+          }
+          save()
+        }
+        if(artTab===kind)for(const btn of grid.children)btn.setAttribute('aria-pressed',String(btn.dataset.art===cfg[kind]))
+      }
+      grid.append(b)
+    }
+    if(mode!=='art')show('art')
+    else align(panel)
+  }
+  for(const b of $('artTabs').children)b.onclick=()=>pickArt(b.dataset.kind)
+  $('artBack').onclick=$('applyArt').onclick=()=>show('prefs')
+  $('wardrobe').onclick=()=>pickArt('skin')
+  $('pickThinking').onclick=()=>pickArt('thinkArt')
+  $('uploadPic').onclick=()=>$('artFile').click()
+  function reflectPreviewArt(){
+    if(!demo)return
+    const menu=document.getElementById('demoThink')
+    if(!menu)return
+    menu.querySelector('[data-extra]')?.remove()
+    if(!Array.from(menu.options).some(o=>o.value===cfg.thinkArt)){
+      const option=new Option(skins[cfg.thinkArt]||(cfg.thinkArt==='local'?'自选图':'原头像'),cfg.thinkArt)
+      option.dataset.extra='';menu.add(option)
+    }
+    menu.value=cfg.thinkArt
+  }
+  let edits=0
+  library.read().then(value=>{
+    if(disposed||edits)return
+    personal=value
+    if(cfg.thinkArt==='local')tasks?.refresh()
+    if(mode==='art'&&artTab==='thinkArt')pickArt(artTab)
+  })
+  async function selectPic(file){
+    edits++
+    $('clearPic').disabled=$('uploadPic').disabled=true
+    try{
+      personal=await library.select(file)
+      if(personal){cfg.thinkArt='local';$('styleThink').checked=cfg.styleThink=true}
+      else if(cfg.thinkArt==='local')cfg.thinkArt='model'
+      reflectPreviewArt()
+      save();tasks?.refresh()
+      if(mode==='art'&&artTab==='thinkArt')pickArt(artTab)
+    }catch(e){$('artTip').textContent=e.message||'无法保存到本机，请重试。'}
+    finally{$('clearPic').disabled=!personal;$('uploadPic').disabled=false}
+  }
+  $('artFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)selectPic(f)}
+  $('clearPic').onclick=()=>selectPic(null)
+  $('threeD').onclick=()=>changeView(true)
+  $('chooseModel').onclick=()=>$('modelFile').click()
+  $('forgetModel').onclick=async()=>{
+    if(switching)return
+    try{
+      if(using3D)await changeView(false)
+      await models.clear();modelData=null;tasks?.refresh()
+      hint('已清除保存的副本，原文件保持不变。')
+    }catch{hint('未能移除本机副本，请重试。')}
+    modelButtons()
+  }
+  $('modelFile').onchange=e=>{
+    const first=e.target.files[0]
+    if(first)changeView(true,first)
+    e.target.value=''
+  }
+  if(demo){
+    const funds=document.getElementById('demoAmount')
+    if(funds)funds.onchange=async()=>{
+      if(switching)return
+      await refresh(true);show('think',false)
+    }
+    document.querySelectorAll('[data-sample]').forEach(b=>b.onclick=async()=>{
+      if(switching)return
+      const sample=b.dataset.sample
+      cfg.shape=sample==='tide'?'tide':'bubble'
+      if(Object.hasOwn(papers,sample))cfg.paper=sample
+      cfg.zoomSign=false
+      show('think')
+    })
+    document.querySelectorAll('[data-set-view]').forEach(b=>b.onclick=()=>{
+      close()
+      const view=b.dataset.setView
+      changeView(view==='3d',null,view==='static'||!!b.dataset.skin,b.dataset.skin||cfg.skin)
+    })
+  }
+  reflect()
+  function setXY(el,l,t){
+    el.style.setProperty('--x',Math.round(l)+'px')
+    el.style.setProperty('--y',Math.round(t)+'px')
+  }
+  // Leave room for the connector, including its white centre at 8 px.
+  const dotGap=()=>Math.max(18,12+2*cfg.strokeWidth)
+  function alignThought(rowBounds){
+    // Fit the whole illustration into one free strip around the pet. On
+    // small windows use the side with most room instead of hiding her feet.
+    const ratio=1.29,margin=6,gap=dotGap()
+    const head=y+(board ? 0 : using3D ? life.state==='sit' ? .185 : .045 : .08)*h
+    const maxWidth=Math.round(Math.min(1.22*cfg.thoughtSize,innerWidth*.78,innerHeight*.39))
+    if(mode==='prefs'){
+      // Keep the slider fixed and the preview away from the pointer.
+      const box=panel.getBoundingClientRect(),track=$('thoughtSize').getBoundingClientRect()
+      const right=innerWidth-box.right>box.left
+      const width=Math.min(maxWidth,Math.max(innerWidth-box.right,box.left)-16)
+      const beside=width>78
+      const size=beside?width:Math.min(maxWidth,Math.max(track.top-top,innerHeight-track.bottom)*ratio-28)
+      note.style.setProperty('--thought-size',size+'px')
+      const l=beside?(right?box.right+8:box.left-size-8):track.left+(track.width-size)*.5
+      const t=beside?track.top-size/ratio*.5:track.top-top>innerHeight-track.bottom?track.top-size/ratio-20:track.bottom+18
+      note.classList.remove('side','below','towardLeft')
+      setXY(note,limit(l,6,innerWidth-size-6),limit(t,top,innerHeight-size/ratio-6))
+      return
+    }
+    const above=(head-top-gap)*ratio,below=(innerHeight-margin-y-h-gap)*ratio
+    const west=x-margin-gap,east=innerWidth-margin-x-w-gap
+    const row=strip.hidden?null:rowBounds||strip.getBoundingClientRect()
+    const end=innerHeight-margin
+    // The inline thinking strip can land directly above the pet in a
+    // short chat. Keep both visible without moving the pet or chat row.
+    const overlaps=(l,t,b)=>row&&l<row.right&&l+maxWidth>row.left&&t<row.bottom+4&&b>row.top-4
+    const center=limit(x+(w-maxWidth)/2,margin,innerWidth-maxWidth-margin)
+    const ceiling=overlaps(center,head-gap-maxWidth/ratio,head-gap)?row.bottom+4:top
+    const floor=overlaps(center,y+h+gap,y+h+gap+maxWidth/ratio)?row.top-4:end
+    const aboveClear=Math.min(above,(head-gap-ceiling)*ratio)
+    const belowClear=Math.min(below,(floor-y-h-gap)*ratio)
+    const desired=Math.min(maxWidth,Math.max(above,below,west,east))
+    const clear=Math.max(aboveClear,belowClear,west,east)
+    const avoid=clear>=desired*.62
+    const width=Math.max(1,Math.floor(avoid?Math.min(desired,clear):desired))
+    const height=width/ratio
+    let left=limit(x+(w-width)/2,margin,innerWidth-width-margin)
+    let upper=head-gap-height
+    const toSide=width>(avoid?aboveClear:above)
+    const under=toSide&&width<=(avoid?belowClear:below)
+    if(under)upper=y+h+gap
+    else if(toSide){
+      left=west>=east?x-gap-width:x+w+gap
+      upper=limit(y+(h-height)*.32,top,end-height)
+      if(overlaps(left,upper,upper+height)){
+        if(row.bottom+4+height<=end)upper=row.bottom+4
+        else if(row.top-4-height>=top)upper=row.top-4-height
+      }
+    }
+    note.classList.toggle('side',toSide&&!under)
+    note.classList.toggle('towardLeft',left>x)
+    note.classList.toggle('below',under)
+    note.style.setProperty('--thought-size',width+'px')
+    setXY(note,left,upper)
+  }
+  function align(el){
+    if(el.hidden)return
+    if(el===note&&note.classList.contains('thought')&&(panel.hidden||mode==='prefs'))return alignThought()
+    // Keep the input track under the pointer for the entire settings visit.
+    // Neither a growing pet nor a side/below breakpoint may relocate it.
+    if(el===panel&&mode==='prefs'&&prefsOrigin){
+      const {left,upper}=prefsOrigin
+      setXY(el,limit(left,6,innerWidth-el.offsetWidth-6),limit(upper,top,innerHeight-el.offsetHeight-6))
+      return
+    }
+    const kind=mode==='think'?frameKind():''
+    const crown=y+h*(board?0:using3D?life.state==='sit'?.17:.038:.09)
+    if(mode==='think'&&el===panel&&kind!=='tide'){
+      flatText()
+      fitPaper()
+    }
+    const factor=kind&&el===panel?cardScale():1
+    const pw=el===note&&noteSize?noteSize[0]:el.offsetWidth*factor
+    const ph=el===note&&noteSize?noteSize[1]:el.offsetHeight*factor
+    const cx=x+w/2
+    const sign=cx>innerWidth/2?1:-1
+    if(el===note){
+      noteSize=[pw,ph]
+      const edge=y+(board ? 0 : using3D ? life.state==='sit' ? .185 : .045 : .08)*h
+      let left=limit(cx-pw/2,6,innerWidth-pw-6),up=edge-ph-dotGap(),side=false,under=false
+      if(!panel.hidden&&panel.classList.contains('below')&&up>=top){
+        // Above the head when the balance is displayed underneath.
+      }else if(!panel.hidden&&!panel.classList.contains('side')){
+        const c=sign>0?x-pw+2:x+w-2
+        if(c>6&&c+pw<=innerWidth-6){left=c;up=y+h*.29;side=true}
+        else if(panel.offsetHeight*(kind?cardScale():1)+ph+top+20<y){
+          up=y-panel.offsetHeight*(kind?cardScale():1)-ph-36
+        }else if(y+h+ph+dotGap()+4<innerHeight){up=y+h+dotGap();under=true}
+        else {up=y+.61*h;side=true}
+      }
+      if(up<top){up=y+h+dotGap();under=true}
+      if(!panel.hidden&&panel.classList.contains('side')&&innerWidth<pw+w+26){
+        up=top+6
+      }
+      el.classList.toggle('side',side)
+      el.classList.toggle('below',under)
+      el.classList.toggle('towardLeft',sign<0)
+      el.style.setProperty('--tail',limit(cx-left,17,pw-17)+'px')
+      setXY(el,left,limit(up,top,innerHeight-ph-6))
+      return
+    }
+    let l=cx-pw/2-sign*w*.16,t=crown-ph-12
+    if(kind==='tide'){
+      l=cx-pw*.46
+      t=crown-ph*.61
+    }
+    if(kind==='bubble'){
+      // Aim the off-centre tail toward the head. Only the artwork flips.
+      l=cx-pw/2-sign*pw*(cfg.paper==='cloud' ? .28 : cfg.paper==='night' ? .22 : 0)
+      t=crown-ph-(cfg.paper==='clear'?pw*.05+5*factor:cfg.paper==='thought-frame'?Math.max(22,dotGap())*factor:3*factor)
+    }
+    const gap=kind==='board'?0:6
+    if(kind==='board'){
+      l=cx<innerWidth/2?x:x+w-pw
+      t=y+h-ph
+    }
+    const below=kind!=='board'&&t<top && innerHeight-(y+h)>=ph+24
+    let side=kind!=='board'&&t<top&&!below
+    if(side&&kind==='bubble'&&Math.max(x,innerWidth-x-w)<pw+16){
+      // Preserve the actual zoom. In a narrow window prefer the larger
+      // vertical gap and put the controls in front of the pet.
+      side=false
+      t=crown-top>=innerHeight-y-h?top:innerHeight-ph-gap
+    }
+    if(below)t=y+h+(kind==='bubble'&&cfg.paper==='thought-frame'?Math.max(22,dotGap())*factor:10)
+    if(side){
+      l=sign>0?x-pw-10:x+w+10
+      t=y+(h-ph)*.5
+    }
+    if(kind){
+      baseLeft=limit(l,gap,innerWidth-pw-gap);baseTop=limit(t,top,innerHeight-ph-gap)
+      // When parked at an edge, nest the pet inside the opening while the
+      // frame is visible. Keep its saved parking position intact.
+      nest(kind==='tide'&&!below&&!side&&!cfg.mini?Math.round(baseLeft+pw*.46-cx):0)
+      l=baseLeft+cfg[kind+'X']
+      t=baseTop+cfg[kind+'Y']
+    }
+    l=limit(l,gap,innerWidth-pw-gap)
+    t=limit(t,top,innerHeight-ph-gap)
+    if(mode==='prefs')prefsOrigin={left:l,upper:t}
+    el.classList.toggle('boardLeft',kind==='board'&&cfg.flip&&(cfg.boardX?l+pw/2:cx)<innerWidth/2)
+    el.classList.toggle('tailRight',kind==='bubble'&&cx>l+pw*.5)
+    el.classList.toggle('below',below)
+    el.classList.toggle('side',side)
+    el.classList.toggle('nested',kind==='tide'&&!side&&!below&&!cfg.mini&&t+ph*.615<=crown+3)
+    el.style.setProperty('--sign',sign)
+    el.style.setProperty('--below',below?-1:1)
+    el.style.setProperty('--tail',kind==='bubble'?limit((cx-l)/factor,22,el.offsetWidth-22)+'px':limit(cx-l-sign*21,pw*.31,pw*.69)+'px')
+    setXY(el,l,t)
+    if(mode==='think')fitReading()
+    if(!note.hidden)align(note)
+  }
+  let inset=0,baseLeft=0,baseTop=0,prefsOrigin=null
+  function nest(shift){
+    if(inset===shift)return
+    inset=shift
+    pet.style.translate=shift?shift+'px 0':''
+  }
+  function place(nx,ny,auto=false){
+    x=limit(nx,0,innerWidth-w);y=limit(ny,top,innerHeight-h)
+    const flipped=board&&cfg.flip&&x+w/2<innerWidth/2
+    pet.classList.toggle('left',flipped)
+    fish.setSide?.(flipped)
+    if(!auto){seatY=null;pet.classList.toggle('mirror',x+w/2<innerWidth/2)}
+    pet.style.transform='translate3d('+x.toFixed(3)+'px,'+y.toFixed(3)+'px,0)'
+    pet.classList.toggle('dockLeft',x>innerWidth*.5-w*.5)
+    align(panel);align(note)
+  }
+  function layout(){
+    endSizePreview()
+    snapMotion?.cancel();snapMotion=null
+    noteSize=null
+    life.reset()
+    h=cfg.mini?48:Math.round(Math.min(184*cfg.size/100,innerHeight*.45,innerWidth*.77))
+    w=cfg.mini?48:Math.round(h*.8)
+    if(board&&!cfg.mini){
+      const ratio=canvas.width/canvas.height
+      w=Math.round(Math.min(innerWidth*.82,h*ratio,184*cfg.size/100*1.16))
+      h=Math.round(w/ratio)
+    }
+    pet.style.width=w+'px';pet.style.height=h+'px'
+    pet.classList.toggle('mini',cfg.mini)
+    hit.style.backgroundImage=cfg.mini?'url("'+layers[cfg.miniIcon]+'")':''
+    pet.dataset.icon=cfg.miniIcon
+    reflectTap()
+    const horizontal=board&&!cfg.mini&&cfg.rail?(cfg.x<.5?0:1):cfg.x
+    place(horizontal*(innerWidth-w),top+cfg.y*(innerHeight-top-h))
+    tune();tasks?.sync()
+  }
+  function close(){
+    if(mode)wake()
+    endSizePreview()
+    clearTimeout(popupTimeout)
+    prefsOrigin=null
+    nest(0)
+    panel.hidden=true;mode=''
+    pet.classList.remove('signOpen')
+    quiet()
+  }
+  function timer(){
+    clearTimeout(popupTimeout)
+    if(mode==='think'&&!demo)popupTimeout=setTimeout(close,$('low').hidden?9000:22000)
+    if(mode==='price')popupTimeout=setTimeout(close,25000)
+  }
+  const bags=new Map()
+  let noteSize=null,speech=0,patSpoke=-Infinity, nextChat=performance.now()+scriptLines.idleMs
+  const editor={cfg,save,back:()=>show('prefs'),close}
+  const typeface=createTypeface({...editor,demo,change(family){
+    $('sea').style.setProperty('--xy-family',family)
+    fish.setFont?.(family);noteSize=null;align(panel);align(note);tasks?.sync()
+  }})
+  const phrases=createPhrases({...editor,lines:scriptLines,layers,pop,change(){
+    tasks?.sync();align(panel)
+  }})
+  panel.append(typeface.section,phrases.section)
+  $('editPhrases').onclick=()=>show('phrases')
+  $('editFont').onclick=()=>show('typeface')
+  // Fit real glyphs after applying the selected font. Paginate very long
+  // lines at punctuation, keeping the smaller curved corners clear.
+  function nextPage(parts){
+    const sample=$('measure')
+    $('spoken').textContent=''
+    note.hidden=false
+    const str=parts.shift()||''
+    sample.textContent=str
+    const rows=innerHeight<500?2:3
+    const room=rows*parseFloat(getComputedStyle(sample).lineHeight)+1
+    if(!str||sample.offsetHeight<=room)return str
+    const chars=Array.from(new Intl.Segmenter('zh').segment(str),v=>v.segment)
+    let lo=1,hi=chars.length
+    while(hi-lo>1){
+      const n=(lo+hi)>>1
+      sample.textContent=chars.slice(0,n).join('')
+      if(sample.offsetHeight>room)hi=n
+      else lo=n
+    }
+    for(let n=lo;n>=Math.ceil(lo*.55);n--){
+      if(/[。？！，、…,.!?\s]/u.test(chars[n-1])){lo=n;break}
+    }
+    if(lo<chars.length)parts.unshift(chars.slice(lo).join(''))
+    return sample.textContent=chars.slice(0,lo).join('')
+  }
+  function pop(text,pic,thought=false,rowBounds){
+    if(disposed||(!text&&!pic))return
+    wake()
+    quiet()
+    note.classList.toggle('imageOnly',!text&&!!pic)
+    note.classList.toggle('thought',thought)
+    const emote=$('emote')
+    emote.alt=thought?'小鱼机正在思考…':''
+    emote.hidden=!pic
+    if(pic)emote.src=pic
+    const parts=[String(text||'').replaceAll('//',' ')]
+    function page(){
+      if(thought&&!text){
+        $('spoken').textContent=''
+        note.hidden=false
+        parts.length=0
+        alignThought(rowBounds)
+      }else{
+        $('spoken').textContent=nextPage(parts)
+        noteSize=null;align(note)
+      }
+      noteTimeout=setTimeout(parts.length?page:quiet,thought?4200:3200)
+    }
+    page()
+    if(!matchMedia('(prefers-reduced-motion:reduce)').matches)
+      note.querySelector('.puff').animate([{opacity:0,transform:'translateY(8px) scale(.82)'},{opacity:1,transform:'scale(1.05)'},{transform:'none'}],{duration:315,easing:'ease-out'})
+  }
+  function offerThought(rowBounds){
+    // A low-balance card may already be open when a question is sent.
+    // Yield that spot once, but leave settings and later manual clicks alone.
+    if(!pendingThought||switching||pos||dragCard||document.hidden||container.hidden)return
+    if(!cfg.thinkPet||!cfg.thinkSticker||cfg.mini){pendingThought=false;return}
+    if(mode&&mode!=='think')return
+    pendingThought=false
+    if(mode==='think')close()
+    showThought(rowBounds)
+    if(!board&&note.classList.contains('thought'))clearTimeout(noteTimeout)
+  }
+  function showThought(rowBounds){
+    if(!cfg.thinkSticker||cfg.mini||pos||mode||switching||document.hidden||container.hidden)return
+    if((board||cfg.board)&&['ponder','ponder-pet'].includes(cfg.skin))return
+    pop('',layers['ponder-face'],true,rowBounds)
+  }
+  function chirp(){
+    if(cfg.beep)sounds.squeeze()
+  }
+  function quiet(){
+    speech++
+    clearTimeout(noteTimeout)
+    if(note.classList.contains('thought')){
+      note.classList.remove('thought')
+      $('emote').alt=''
+    }
+    note.hidden=true
+  }
+  function drawLine(which){
+    const lines=scriptLines[which]
+    let bag=bags.get(which)
+    if(!bag?.list.length){
+      const copy=[...lines]
+      for(let i=copy.length-1;i>0;i--){
+        const k=Math.floor(Math.random()*(i+1))
+        ;[copy[i],copy[k]]=[copy[k],copy[i]]
+      }
+      if(copy[copy.length-1]===bag?.last)copy.push(copy.shift())
+      bag={list:copy};bags.set(which,bag)
+    }
+    return bag.last=bag.list.pop()
+  }
+  let emotion=0
+  function say(text,ms=scriptLines.bubbleMs,manual=false){
+    if((!manual&&(!cfg.chatty||mode))||cfg.mini)return
+    if(Array.isArray(text))text=text[Math.floor(Math.random()*text.length)]
+    const line=phrases.speech(text,manual)
+    text=line.text
+    quiet()
+    note.classList.remove('imageOnly')
+    const emote=$('emote')
+    const pick=/好耶|灵感|奖励/.test(text)?'yay':/喝水|长|晕|摸鱼/.test(text)?'limit':
+      /别|咦|慢一点/.test(text)?'what':/收到|陪你/.test(text)?'catch':['nod','like','yay','doll'][Math.floor(Math.random()*4)]
+    const pic=line.pic??(cfg.stickers&&++emotion%3===1?layers[pick]:'')
+    emote.hidden=!pic
+    if(pic)emote.src=pic
+    const token=speech,parts=text.split('//').map(s=>s.trim()).filter(Boolean)
+    function page(){
+      if(token!==speech||disposed)return
+      if(!parts.length){quiet();return}
+      const str=nextPage(parts)
+      const chars=Array.from(str),dest=$('spoken')
+      noteSize=null;align(note)
+      note.querySelector('.puff').animate([{opacity:0,transform:'translateY(5px) scale(.94)'},{opacity:1,transform:'none'}],{duration:155,easing:'ease-out'})
+      const reveal=()=>{
+        if(token!==speech||disposed)return
+        dest.textContent+=chars.shift()
+        noteTimeout=chars.length?setTimeout(reveal,45):setTimeout(page,ms)
+      }
+      if(matchMedia('(prefers-reduced-motion:reduce)').matches){dest.textContent=str;noteTimeout=setTimeout(page,ms)}
+      else reveal()
+    }
+    page()
+  }
+  function original(group){
+    if(!cfg.chatty||cfg.mini||mode)return
+    say(drawLine(group))
+  }
+  function sample(group,line){
+    wake();close();life.rest(4,true)
+    fish.react(group==='patLines'?'pat':group==='lines'?'tap':'idle')
+    if(group==='lines')chirp()
+    say(line,scriptLines.bubbleMs,true)
+  }
+  function category(group){
+    for(const b of $('tabs').children)b.setAttribute('aria-pressed',String(b.dataset.cat===group))
+    $('quotes').replaceChildren()
+    for(const line of scriptLines[group]){
+      const b=document.createElement('button')
+      b.textContent=phrases.speech(line,true).text.replaceAll('//','  /  ')
+      b.onclick=()=>sample(group,line)
+      $('quotes').append(b)
+    }
+    $('quotes').scrollTop=0
+    align(panel)
+  }
+  const titles={zone:'按部位回应',talk:'小对话',balance:'查看余额',quick:'快捷动作',pat:'摸摸头',happy:'打招呼',tilt:'歪歪头',dance:'跳个舞',combo:'晕乎乎',stretch:'伸懒腰',poke:'戳戳脸',play:'摇尾巴',walk:'走一走',sit:'坐下来',glasses:'戴眼镜',loading:'思考中',surprise:'感叹号',sweat:'冒汗',cry:'掉眼泪',prefs:'打开设置',off:'不触发'}
+  function trigger(act,zone='tap'){
+    wake();close()
+    if(!using3D&&!board)fish.react('idle')
+    if(act==='zone')act=zone
+    if(act==='off')return
+    if(act==='talk'){life.rest(3,true);fish.react('happy');say(drawLine('lines'),scriptLines.bubbleMs,true);return}
+    if(['quick','balance','prefs'].includes(act)){show(act==='balance'?'think':act);return}
+    if(!board&&!thinking&&['walk','sit','tilt','stretch'].includes(act)){
+      fish.react('idle')
+      life.invoke(act);return
+    }
+    life.rest(act==='dance'?5.4:3.6,!['dance','combo','play'].includes(act))
+    if(using3D||act==='loading')fish.react(act,true)
+    else fish.react(act)
+    if(act==='loading')showThought()
+    if(act==='pat'){
+      const now=performance.now()
+      if(now-patSpoke>=scriptLines.patLineGap*1000){patSpoke=now;original('patLines')}
+    }else if(['tap','poke','play','happy','combo'].includes(act))original('lines')
+  }
+  function actButtons(id,acts){
+    $(id).replaceChildren()
+    for(const act of acts){
+      const b=document.createElement('button')
+      b.className='action';b.textContent=act==='sit'&&life.state==='sit'&&!cfg.keep?'站起来':titles[act];b.dataset.act=act
+      b.setAttribute('aria-pressed',String(life.held===act))
+      b.onclick=()=>{
+        if(!cfg.keep||board)return trigger(act)
+        wake();close()
+        life.hold(life.held===act?'':act)
+        if(act==='loading'&&life.held===act)showThought()
+      }
+      $(id).append(b)
+    }
+  }
+  function actions(){
+    $('lockRow').hidden=board
+    $('keep').checked=cfg.keep
+    $('lockInfo').textContent=board?'静图支持回弹。切换到 2D 或 3D 可保持动作。':life.held?'保持中 · '+titles[life.held]+'，再点一次取消。':cfg.keep?'点选后持续保持，短动作会间隔重播。':'开启后，对这里和快捷动作都生效。'
+    const common=['pat','happy','tilt','dance','poke','play','stretch','combo']
+    actButtons('tryActs',using3D?common.concat('walk','sit','glasses','loading','surprise','sweat','cry'):!board?common.concat('loading'):common)
+    category('lines')
+  }
+  $('keep').onchange=e=>{
+    cfg.keep=e.target.checked
+    if(!cfg.keep)life.hold('')
+    save();actions()
+  }
+  function quick(){
+    actButtons('favorites',['pat','happy','tilt','dance',...(using3D?['sit','walk']:board?['stretch','play']:['stretch','loading'])])
+    $('pin').textContent=life.held?'取消保持 · '+titles[life.held]:cfg.autowalk?'暂停自主活动':'恢复自主活动'
+  }
+  const mapping=[['single','单击'],['double','双击'],['hold','长按'],['right','右键'],['rub','来回抚摸']]
+  function reflectTap(){
+    const single=singleAction(),direct=single==='balance'
+    $('tapBalance').checked=direct
+    const sel=$('bind-single')
+    sel.value=single
+    sel.parentElement.firstChild.textContent=signView()?'举牌单击':'单击'
+    sel.querySelector('[value=balance]').textContent=signView()?'刷新牌面':'查看余额'
+    const hint=direct?signView()?'单击刷新牌面':'单击看余额':single==='talk'?'单击说话':'轻点互动'
+    hit.setAttribute('aria-label',cfg.mini?'展开小鱼机':'小鱼机，'+hint+'，按住拖动')
+  }
+  function setTap(action){
+    const options=$('bind-single').options
+    const sign=signView(),old=singleAction()
+    if(action==='balance'&&old!=='balance')cfg[sign?'previousSignTap':'previousTap']=old
+    cfg[sign?'signTap':'single']=Array.from(options).some(o=>o.value===action)?action:sign?'talk':'zone'
+    reflectTap();save()
+  }
+  $('tapBalance').onchange=e=>setTap(e.target.checked?'balance':signView()?cfg.previousSignTap:cfg.previousTap)
+  function binds(){
+    $('mapping').replaceChildren()
+    for(const [key,title] of mapping){
+      const label=document.createElement('label'),sel=document.createElement('select')
+      label.append(title,sel);sel.id='bind-'+key
+      for(const [act,name] of Object.entries(titles)){
+        if(['walk','sit','glasses','loading','surprise','sweat','cry'].includes(act))continue
+        sel.add(new Option(name,act))
+      }
+      sel.value=cfg[key]
+      if(sel.selectedIndex<0)sel.value=cfg[key]=defaults[key]
+      if(key==='single'){
+        for(const [name,fallback] of [['signTap','talk'],['previousSignTap','talk'],['previousTap','zone']]){
+          if(![...sel.options].some(o=>o.value===cfg[name])||(name!=='signTap'&&cfg[name]==='balance'))cfg[name]=fallback
+        }
+      }
+      sel.onchange=()=>{if(key==='single')return setTap(sel.value);cfg[key]=sel.value;save()}
+      $('mapping').append(label)
+    }
+    reflectTap()
+  }
+  binds()
+  const two=n=>String(n).padStart(2,'0')
+  function tick(){
+    if(mode==='prefs')frameStats()
+    if(signView())paintSign()
+    if(mode!=='think'&&mode!=='price'&&sizer.hidden)return
+    const now=Date.now(), {peak,next,known}=timeBand(now)
+    const s=Math.max(0,Math.ceil((next-now)/1000))
+    const text=[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(two).join(':')
+    const name=(known?'':'预计')+(peak?'峰价':'谷价')
+    $('rate').classList.toggle('peak',peak)
+    const changedBand=$('band').textContent!==name
+    if(changedBand)$('band').textContent=name
+    $('clock').textContent=text
+    $('rate').setAttribute('aria-label',name+' '+text+'，展开峰谷单价')
+    if(changedBand&&frameKind()==='tide'&&(mode==='think'||!sizer.hidden))fitReading()
+    $('next').textContent=name+' · '+text+' 后转'+(peak?'谷价':'峰价')
+    flatText()
+    dom.querySelectorAll('tbody tr').forEach(tr=>tr.classList.toggle('now',tr.classList.contains('high')===peak))
+  }
+  for(const [model,low,high] of tariffs){
+    for(const values of [low,high]){
+      const row=dom.querySelector('tbody').insertRow()
+      if(values===high)row.className='high'
+      for(const str of [model,values===low?'谷':'峰',...values])row.insertCell().textContent=str
+    }
+  }
+  function money(num){
+    return (data.currency==='USD'?'$ ':'¥ ')+Number(num).toFixed(2)
+  }
+  function paintSign(){
+    if(!signView())return
+    const band=timeBand(Date.now())
+    const used=$('usedValue').textContent
+    fish.updateSign?.($('total').textContent.replace(' ',''),used?'今日 '+used.replace(' ',''):data?.ok?'今日 —':'点 ¥ 详查',
+      (band.known?'':'预计')+(band.peak?'峰价':'谷价'),!$('low').hidden)
+  }
+  // Flat layouts reuse the same live fields, controls and accessibility labels.
+  for(const id of ['sum','spent','rate']){
+    const flat=document.createElement('span')
+    flat.className='flat';flat.setAttribute('aria-hidden','true')
+    flat.append(document.createElement('span'),document.createElement('strong'))
+    $(id).append(flat)
+  }
+  function flatText(){
+    if((mode!=='think'&&sizer.hidden)||frameKind()==='tide')return
+    for(const [id,key,val] of [['sum','caption','total'],['spent','usedLabel','usedValue'],['rate','band','clock']]){
+      const flat=$(id).lastElementChild
+      const title=$(key).textContent,value=$(val).textContent
+      const label=title==='余额'?(frameKind()==='board'?'当前余额':'DeepSeek 余额'):frameKind()!=='board'&&id==='rate'&&title.length===2?title+'剩余':title
+      const amount=id!=='rate'?value.replace(/^([¥$]) /,'$1\u2009'):value
+      if(flat.firstElementChild.textContent!==label)flat.firstElementChild.textContent=label
+      if(flat.lastElementChild.textContent!==amount)flat.lastElementChild.textContent=amount
+      flat.classList.toggle('long',value.length>8)
+      if(id==='sum')flat.lastElementChild.classList.toggle('currency',/^[¥$]/.test(amount))
+    }
+  }
+  // Measure in paper coordinates, before rotation. Fit each row independently so
+  // a long amount or a wide custom font never squeezes the other rows.
+  let fittedPaper=''
+  function fitPaper(){
+    const paper=$('reading'),width=paper.clientWidth
+    const rows=[$('sum').lastElementChild.lastElementChild,$('spent').lastElementChild,$('rate').lastElementChild,$('low')]
+    const onBoard=frameKind()==='board',bubble=frameKind()==='bubble',style=activePaper()
+    const art=bubble&&face(data)
+    const signature=onBoard||bubble?JSON.stringify([onBoard,style,art,width,style==='thought-frame'&&cfg.strokeWidth,$('think').className,rows[0].textContent,rows[1].textContent,$('band').textContent,typeface.family]):''
+    if(signature===fittedPaper||!width)return
+    fittedPaper=signature
+    const heading=rows[0].previousElementSibling
+    for(const el of [heading,...rows])el.style.removeProperty('font-size')
+    if(bubble){
+      const sum=$('sum'),available=sum.clientWidth
+      sum.classList.toggle('noArt',!art||rows[0].textContent.length>8||$('spent').classList.contains('problem'))
+      const maxWidth=available*(sum.classList.contains('noArt') ? .992 :
+        style==='clear' ? .635 : style==='thought-frame' ? .64 : .992)
+      // The title sits between the sloping shoulders of the oval, next to
+      // the close button. Wide display fonts need a separate limit there.
+      const fitLine=(el,max)=>{
+        const actual=el.scrollWidth
+        if(actual>max)el.style.fontSize=parseFloat(getComputedStyle(el).fontSize)*max/actual+'px'
+      }
+      if(style==='thought-frame')fitLine(heading,width*.49)
+      fitLine(rows[0],maxWidth)
+      for(const el of rows.slice(1)){
+        if(el.hidden)continue
+        // The last rows sit closer to the narrow end of the hand-drawn oval.
+        const room=style==='thought-frame'?el.clientWidth:available
+        if(room&&el.scrollWidth>room+1)fitLine(el,room-3)
+      }
+      return
+    }
+    if(!onBoard)return
+    const sizes=rows.map((el,i)=>{
+      if(el.hidden||i===1&&$('spent').classList.contains('problem'))return
+      const limit=width*(i===2 ? .85 : .985)
+      if(el.scrollWidth>limit)return parseFloat(getComputedStyle(el).fontSize)*limit/el.scrollWidth
+    })
+    sizes.forEach((size,i)=>{if(size)rows[i].style.fontSize=size+'px'})
+  }
+  let tideKey=''
+  function fitReading(){
+    if(frameKind()!=='tide'){flatText();fitPaper();return}
+    const sum=$('sum'),hasImage=face(data),short=$('low').hidden?0:1
+    const amount=$('total').textContent,problem=$('spent').classList.contains('problem')
+    const art=hasImage&&!problem&&amount.length<=8
+    sum.classList.toggle('noArt',!art)
+    const key=JSON.stringify([short,art,amount,$('usedLabel').textContent,$('usedValue').textContent,$('band').textContent,$('caption').textContent,typeface.family])
+    if(key===tideKey)return
+    tideKey=key
+    $('remain').textContent=$('band').textContent.length===2?'剩余':''
+    const compact=$('usedValue').textContent.length>9
+    $('spent').classList.toggle('compact',compact)
+    const caps={caption:short?173:art?240:302,total:art?371:584,spent:problem?396:179,used:compact?282:205,rate:180,time:219}
+    for(const [id,variants] of Object.entries(paths)){
+      const arc=$(id+'Arc'),d=id==='total'&&$('total').classList.contains('issue')?
+        'M364 505 C472 424 594 431 963 375':variants[short]
+      if(arc.getAttribute('d')!==d)arc.setAttribute('d',d)
+    }
+    // Fit labels and amounts separately, preserving the right-hand edge
+    // and avoiding any per-frame reads during dragging or the countdown.
+    const fields=Object.entries(caps).map(([id,max])=>[$(id+'Arc').parentElement.nextElementSibling,max])
+    for(const [line] of fields)line.removeAttribute('textLength')
+    const long=fields.filter(([line,max])=>line.getComputedTextLength()>max)
+    for(const [line,max] of long){
+      line.setAttribute('lengthAdjust','spacingAndGlyphs')
+      line.setAttribute('textLength',String(max))
+    }
+  }
+  function considerWarning(){
+    const mayShow=!taskRunning&&(!mode||mode==='think')&&!pos&&!demo&&!document.hidden&&!container.hidden&&!switching&&note.hidden
+    const {show:due,low,level}=reminders.update(data,cfg,Date.now(),mayShow)
+    const changed=$('low').hidden===low
+    $('low').hidden=!low
+    pet.classList.toggle('low',low)
+    $('think').classList.toggle('short',low)
+    const label=low?(level===3?'余额耗尽':'余额偏低'):'余额'
+    if($('caption').textContent!==label)$('caption').textContent=label
+    if(changed){paintSign();flatText()}
+    if(low){
+      const notice=level===3?'余额已用完，记得充值哦。':level===2?'余额不多了，记得及时充值。':'余额 ≤ '+cfg.threshold+' 元，记得充值哦。'
+      if($('notice').textContent!==notice)$('notice').textContent=notice
+      if($('sum').title!==notice)$('sum').title=notice
+    }else{
+      if(!$('sum').title||changed)$('sum').title='DeepSeek 余额'
+    }
+    if(changed&&mode==='think')align(panel)
+    if(due&&mode!=='think'){
+      if(cfg.lowSound)sounds.low()
+      wake();life.rest(4,true)
+      if(!cfg.mini&&(!using3D||cfg.symbols))fish.react(using3D?'surprise':'happy')
+      if(!cfg.cardSize)pop(level===3?'余额已用完，记得充值。':'余额偏低，记得及时充值。','')
+      else if(frameKind()==='board')pop((level===3?'余额已用完':'余额偏低')+'，点 ¥ 查看充值入口。','')
+      else show('think',false)
+    }
+  }
+  function display(){
+    const total=$('total'), spent=$('spent')
+    const ok=data?.ok
+    const fresh=ok&&data.date===new Date(Date.now()+28800000).toISOString().slice(0,10)
+    const value=ok?money(data.total):(fetching||!data?'···':'点击重试')
+    if(value!==total.textContent){
+      if(ok){
+        const symbol=document.createElementNS('http://www.w3.org/2000/svg','tspan')
+        symbol.textContent=value[0]
+        total.replaceChildren(symbol,value.slice(1))
+      }else total.textContent=value
+    }
+    total.classList.toggle('small',total.textContent.length>7)
+    total.classList.toggle('issue',!!data&&!ok)
+    spent.classList.toggle('problem',!!data&&(!ok||!!data.ledgerError))
+    $('usedLabel').textContent=!ok?(fetching||!data?'正在查询…':data.message):data.ledgerError?'今日记账暂不可用':'今日已用'
+    $('usedValue').textContent=ok&&!data.ledgerError?(fresh&&data.todayUsage!=null?money(data.todayUsage):'—'):''
+    spent.title=demo?'示例数据，不读取账号':'按北京时间累计观测到的余额下降，充值不抵扣。跨日以首次查询为起点。'
+    paintSign()
+    if(mode==='think')align(panel)
+  }
+  function refresh(force=false){
+    if(fetching || (!force&&Date.now()-lastCheck<45000))return
+    const load=async()=>{
+      if(demo)return {ok:true,total:Number(document.getElementById('demoAmount')?.value??4.88),todayUsage:1.32,walletId:'00000000000000000000',at:Date.now(),currency:'CNY',date:new Date(Date.now()+28800000).toISOString().slice(0,10)}
+      const response=await fetch('/dsh-xiaoyu/balance'+(force?'?tap=1':''),{cache:'no-store',signal:AbortSignal.timeout(15000)})
+      if(!response.ok)throw Error()
+      return response.json()
+    }
+    fetching=load().then(result=>{data=result}).catch(()=>{data={ok:false,message:'暂时连不上，点我重试'}}).finally(()=>{
+      lastCheck=Date.now();fetching=null;display();considerWarning()
+      if(mode==='think')timer()
+    })
+    display()
+    return fetching
+  }
+  function setFrame(){
+    const kind=frameKind(),img=$('think').querySelector('.outline')
+    $('think').dataset.shape=kind
+    if(kind==='tide'&&!$('reading').style.getPropertyValue('--tide-cut'))$('reading').style.setProperty('--tide-cut','url("'+layers.tide+'")')
+    $('think').dataset.paper=kind==='bubble'?activePaper():''
+    if(img.getAttribute('src')!==layers[kind==='board'?'board':'tide'])img.src=layers[kind==='board'?'board':'tide']
+  }
+  function show(id,recheck=true){
+    if(id==='think'&&!cfg.cardSize){
+      show('prefs')
+      $('cardSize').focus({preventScroll:true})
+      $('cardSize').scrollIntoView({block:'nearest'})
+      return
+    }
+    wake()
+    endSizePreview()
+    quiet()
+    if(mode!==id)prefsOrigin=null
+    if(id!=='think')nest(0)
+    if(life.state==='walk')life.rest(2.2)
+    for(const k of ['think','price','prefs','play','quick','bind','sound','art','position','phrases','typeface','faces'])$(k).hidden=k!==id
+    mode=id;panel.hidden=false;panel.classList.toggle('silhouette',id==='think')
+    pet.classList.toggle('signOpen',id==='think'&&frameKind()==='board')
+    if(id==='position')offsetControls()
+    if(id==='phrases')phrases.refresh()
+    if(id==='typeface')typeface.refresh()
+    if(id==='quick')quick()
+    if(id==='think'){
+      setFrame()
+      display();if(recheck)refresh(true)
+    }
+    if(id==='play')actions()
+    tick();align(panel);timer()
+  }
+  function wake(){
+    awake=performance.now()
+    if(immersed){
+      immersed=false;pet.classList.remove('immersed')
+      nextChat=awake+scriptLines.idleMs
+    }
+    if(sleep){sleep=false;fish.react('wake')}
+  }
+  function tap(zone='tap'){
+    wake()
+    if(cfg.mini){cfg.mini=false;layout();save();return}
+    const now=performance.now()
+    taps=prevTap&&now-prevTap<380?taps+1:1;prevTap=now
+    const act=taps>=3?'combo':taps===2?cfg.double:singleAction()
+    if(act==='balance'&&signView()){
+      // The small sign already exposes the balance. Only the ¥ button or an
+      // explicitly assigned alternate gesture opens an enlarged paper view.
+      close();refresh(true)
+    }else trigger(act,zone)
+    if(act!=='off')chirp()
+    nextChat=now+scriptLines.idleMs
+  }
+  function over(){
+    clearTimeout(fadeOver);pet.classList.add('over')
+    nearUntil=performance.now()+550
+    fadeOver=setTimeout(()=>pet.classList.remove('over'),1350)
+  }
+  let patX=0,patTime=0,direction=0,distance=0
+  function stroke(e){
+    const now=performance.now()
+    if(pos||cfg.mini||e.buttons||now-patAt<700)return
+    const fy=(e.clientY-y)/h
+    const seated=life.state==='sit'
+    if(fy<(seated ? .18 : .05)||fy>(seated ? .54 : .40)||now-patTime>440){
+      direction=0;distance=0
+    }else{
+      const d=e.clientX-patX
+      if(Math.abs(d)>.6){
+        const sign=Math.sign(d)
+        if(sign!==direction&&distance>w*.17){
+          if(mode)return
+          patAt=now;trigger(cfg.rub,'pat')
+          nextChat=now+scriptLines.idleMs
+          distance=0
+        }
+        if(sign!==direction)distance=0
+        distance+=Math.abs(d);direction=sign
+      }
+    }
+    patX=e.clientX;patTime=now
+  }
+  function down(e){
+    if(pos||e.button!==0||!e.isPrimary)return
+    e.preventDefault();wake()
+    // If grabbed during the short glide, resume at the visible position.
+    const settling=snapMotion?.playState==='running'
+    if(settling)snapMotion.pause()
+    const origin=settling?pet.getBoundingClientRect().left:x+inset
+    const now=performance.now()
+    const fy=(e.clientY-y)/h, seated=life.state==='sit'
+    const zone=fy<(seated ? .47 : .29)?'pat':fy<(seated ? .66 : .54)?'poke':fy>.78?'play':'tap'
+    life.rest(3.7,true)
+    pos={id:e.pointerId,px:e.clientX,py:e.clientY,ox:origin,oy:y,mx:e.clientX,my:e.clientY,at:now,zone}
+    hit.setPointerCapture(e.pointerId)
+    if(!cfg.mini&&!using3D)fish.react('press')
+    holdTimer=setTimeout(()=>{
+      if(!pos||pos.dragging||cfg.mini)return
+      pos.held=true;trigger(cfg.hold,zone)
+    },510)
+  }
+  function move(e){
+    if(!pos){over();stroke(e);return}
+    if(e.pointerId!==pos.id)return
+    const dx=e.clientX-pos.px,dy=e.clientY-pos.py
+    if(!pos.dragging){
+      if(dx*dx+dy*dy<25)return
+      snapMotion?.cancel();snapMotion=null
+      clearTimeout(holdTimer);pos.dragging=true;note.hidden=true;close()
+      life.rest(6)
+      pet.classList.add('moving');pet.classList.remove('over')
+      if(!cfg.mini)say(['起飞啦！','慢一点～','往哪儿游？'],1000)
+    }
+    const now=performance.now(),ms=Math.max(8,now-pos.at)
+    const vx=1000*(e.clientX-pos.mx)/ms,vy=1000*(e.clientY-pos.my)/ms
+    place(pos.ox+dx,pos.oy+dy)
+    if(!cfg.mini)fish.drag(pet.classList.contains('mirror')?-vx:vx,vy)
+    pos.at=now;pos.mx=e.clientX;pos.my=e.clientY
+  }
+  function finish(e,cancel=false){
+    if(!pos||e.pointerId!==pos.id)return
+    const p=pos;pos=null
+    if(!p.dragging&&snapMotion?.playState==='paused')snapMotion.play()
+    clearTimeout(holdTimer);pet.classList.remove('moving')
+    wake()
+    if(p.dragging){
+      quiet();fish.react('drop');life.reset(7)
+      if(cancel){layout();return}
+      if(board&&!cfg.mini&&cfg.rail){
+        const from=x
+        place(x+w/2<innerWidth/2?0:innerWidth-w,y)
+        const distance=from-x
+        if(Math.abs(distance)>2&&!reduced.matches){
+          snapMotion=pet.animate([{translate:distance+'px 0'},{translate:'0px 0'}],
+            {duration:Math.min(260,135+Math.abs(distance)*.23),easing:'cubic-bezier(.19,.74,.22,1)'})
+          snapMotion.onfinish=()=>{snapMotion=null}
+        }
+      }else if(cfg.snap&&(!board||cfg.mini)){
+        const edge=(v,l,r)=>v-l<26?l:r-v<26?r:v
+        place(edge(x,0,innerWidth-w),edge(y,top,innerHeight-h))
+      }
+      cfg.x=x/Math.max(1,innerWidth-w);cfg.y=(y-top)/Math.max(1,innerHeight-h-top)
+      save()
+    }else if(cancel){fish.react(board?'drop':'idle')}
+    else if(!p.held){if(board)fish.react('tap');tap(p.zone)}
+  }
+  hit.onpointerdown=down;hit.onpointermove=move
+  hit.onpointerup=e=>finish(e)
+  hit.onlostpointercapture=hit.onpointercancel=e=>finish(e,true)
+  hit.onclick=e=>{if(e.detail===0)tap()}
+  hit.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();if(!pos&&!cfg.mini)trigger(cfg.right)}
+  $('more').onclick=()=>mode==='prefs'?close():show('prefs')
+  $('dock').onpointerenter=over
+  $('wallet').onclick=()=>mode==='think'?close():show('think')
+  $('later').onclick=()=>{reminders.snooze();close()}
+  $('alertOn').checked=cfg.alertOn
+  $('alertPrefs').hidden=!cfg.alertOn
+  $('alertOn').onchange=e=>{
+    cfg.alertOn=e.target.checked;save()
+    $('alertPrefs').hidden=!cfg.alertOn;considerWarning();align(panel)
+  }
+  $('threshold').value=cfg.threshold
+  $('threshold').onchange=e=>{
+    if(e.target.value!==''&&Number.isFinite(e.target.valueAsNumber))cfg.threshold=limit(Math.round(e.target.valueAsNumber*100)/100,0,99999)
+    e.target.value=cfg.threshold;save();considerWarning()
+  }
+  if(demo){$('topUp').removeAttribute('href');$('topUp').textContent='充值示例';$('topUp').title='预览不跳转'}
+  $('magic').onclick=()=>mode==='quick'?close():show('quick')
+  $('allActs').onclick=()=>show('play')
+  $('gestures').onclick=()=>show('bind')
+  $('settingsBack').onclick=()=>show('prefs')
+  $('resetBinds').onclick=()=>{
+    const other=signView()?{single:cfg.single}:{}
+    Object.assign(cfg,defaults,other,signView()?{signTap:'talk',previousSignTap:'talk'}:{previousTap:'zone'})
+    save();binds()
+  }
+  $('pin').onclick=()=>{
+    if(life.held){life.hold('');close();return}
+    cfg.autowalk=!cfg.autowalk
+    $('autowalk').checked=cfg.autowalk;life.reset();save();close()
+  }
+  $('rate').onclick=e=>{e.stopPropagation();show('price')}
+  $('think').onclick=e=>{if(!skipClick&&!e.target.closest('button,a'))data?.ok?close():refresh(true)}
+  $('back').onclick=()=>show('think')
+  $('playroom').onclick=()=>show('play')
+  $('toPrefs').onclick=()=>show('prefs')
+  for(const b of $('tabs').children)b.onclick=()=>category(b.dataset.cat)
+  dom.querySelectorAll('.close').forEach(b=>b.onclick=close)
+  panel.onpointerenter=()=>clearTimeout(popupTimeout);panel.onpointerleave=timer
+  $('size').value=cfg.size;$('zoom').textContent=cfg.size+'%'
+  $('size').oninput=e=>{
+    cfg.size=Number(e.target.value);$('zoom').textContent=cfg.size+'%';layout()
+  }
+  $('size').onchange=save
+  $('spring').value=cfg.spring;$('springValue').textContent=cfg.spring+'%'
+  $('spring').oninput=e=>{cfg.spring=e.target.valueAsNumber;$('springValue').textContent=cfg.spring+'%'}
+  $('spring').onchange=()=>{save();if(board)fish.react('tap')}
+  $('viewWallet').onclick=$('peek').onclick=e=>{
+    if(cfg.cardSize)return show('think')
+    resizeBalance(82);save()
+    sizePreview(e.currentTarget===$('peek')?$('scaleCard'):$('cardSize'))
+  }
+  $('placement').onclick=()=>show('position')
+  $('posBack').onclick=()=>show('prefs')
+  function offsetControls(){
+    endSizePreview()
+    const kind=frameKind()
+    $('boardHint').hidden=!signView()
+    $('strokeTint').parentElement.hidden=$('strokeAdjust').parentElement.hidden=kind!=='bubble'||cfg.paper!=='thought-frame'
+    $('zoomSign').checked=cfg.zoomSign
+    $('papers').hidden=cfg.shape!=='bubble'
+    $('faceSettings').hidden=false
+    for(const b of $('papers').children)b.setAttribute('aria-pressed',String(b.dataset.paper===cfg.paper))
+    for(const b of $('frames').children)b.setAttribute('aria-pressed',String(cfg.shape===b.dataset.shape))
+    for(const axis of ['X','Y']){
+      const range=$('card'+axis),v=cfg[kind+axis]
+      range.max=Math.max(axis==='X'?innerWidth:innerHeight,Math.abs(v))
+      range.min=-range.max
+      range.value=v;$('out'+axis).textContent=(v>0?'+':'')+v
+    }
+  }
+  $('zoomSign').onchange=e=>{cfg.zoomSign=e.target.checked;save();offsetControls()}
+  for(const b of $('frames').children)b.onclick=()=>{
+    cfg.shape=b.dataset.shape
+    if(signView())cfg.zoomSign=false
+    save();offsetControls();align(panel)
+  }
+  for(const axis of ['X','Y']){
+    $('card'+axis).oninput=e=>{
+      const v=e.target.valueAsNumber
+      cfg[frameKind()+axis]=v;$('out'+axis).textContent=(v>0?'+':'')+v
+    }
+    $('card'+axis).onchange=save
+  }
+  $('zero').onclick=()=>{const k=frameKind();cfg[k+'X']=cfg[k+'Y']=0;offsetControls();save()}
+  let dragCard=null,skipClick=false
+  $('think').onpointerdown=e=>{
+    skipClick=false
+    if(!e.isPrimary||e.button!==0||e.target.closest('button,a'))return
+    const kind=frameKind()
+    dragCard={id:e.pointerId,x:e.clientX,y:e.clientY,kind,
+      ox:parseFloat(panel.style.getPropertyValue('--x')),oy:parseFloat(panel.style.getPropertyValue('--y'))}
+    $('think').setPointerCapture(e.pointerId)
+    clearTimeout(popupTimeout)
+  }
+  $('think').onpointermove=e=>{
+    const a=dragCard
+    if(!a||a.id!==e.pointerId||mode!=='think')return
+    const dx=e.clientX-a.x,dy=e.clientY-a.y
+    if(!skipClick&&Math.hypot(dx,dy)<4)return
+    skipClick=true
+    const gap=a.kind==='board'?0:6
+    const edge=innerWidth-panel.offsetWidth*cardScale()-gap
+    let left=limit(a.ox+dx,gap,edge)
+    if(a.kind==='board'&&cfg.snap)left=left<12?0:edge-left<12?edge:left
+    cfg[a.kind+'X']=Math.round(left-baseLeft)
+    cfg[a.kind+'Y']=Math.round(limit(a.oy+dy,top,innerHeight-panel.offsetHeight*cardScale()-gap)-baseTop)
+    align(panel)
+  }
+  $('think').onpointercancel=$('think').onlostpointercapture=$('think').onpointerup=e=>{
+    if(!dragCard||dragCard.id!==e.pointerId)return
+    dragCard=null;if(skipClick)save()
+    if(!panel.matches(':hover'))timer()
+  }
+  function endSizePreview(){
+    clearTimeout(sizeTimer)
+    if(sizer.hidden)return
+    sizer.hidden=true
+    delete sizer.dataset.preview
+    $('think').hidden=true
+    panel.prepend($('think'))
+  }
+  // Borrow the real display rather than maintaining a second set of prices,
+  // account labels and CSS rules. The preview never moves the settings panel.
+  function sizePreview(slider,stroke=false){
+    if(!['position','prefs'].includes(mode))return
+    if(!stroke&&!cfg.cardSize){endSizePreview();return}
+    const frame=$('think'),preview=stroke?'stroke':'size'
+    const changed=sizer.hidden||sizer.dataset.preview!==preview
+    if(sizer.hidden)sizer.append(frame)
+    sizer.dataset.preview=preview
+    sizer.hidden=frame.hidden=false
+    const kind=frameKind()
+    if(changed){
+      setFrame()
+      sizer.classList.toggle('boardLeft',kind==='board'&&cfg.flip&&x+w/2<innerWidth/2)
+    }
+    tick();fitReading()
+    const r=panel.getBoundingClientRect(),a=slider.getBoundingClientRect()
+    const scale=cardScale()||1
+    const pw=frame.offsetWidth*scale,ph=frame.offsetHeight*scale
+    sizer.style.width=pw+'px'
+    sizer.style.height=ph+'px'
+    sizer.style.setProperty('--preview-scale',scale)
+    const sideLeft=r.left>innerWidth-r.right
+    const above=a.top-top>innerHeight-a.bottom
+    const sideW=(sideLeft?r.left:innerWidth-r.right)-26
+    const vertH=(above?a.top-top:innerHeight-a.bottom)-30
+    // Use a stable preview ratio, even if the largest size needs a miniature.
+    const maxW=stroke?pw:Math.min(innerWidth-12,kind==='bubble'?520*parseFloat(getComputedStyle(frame).getPropertyValue('--zoom')):701)
+    const extra=kind==='bubble'&&activePaper()==='thought-frame'?56:44
+    const maxH=Math.min(innerHeight-top,ph*maxW/pw)+extra
+    const atSide=sideW>=pw||sideW/maxW>vertH/maxH
+    const fit=limit(Math.min((atSide?sideW:innerWidth-16)/maxW,(atSide?innerHeight-top-8:vertH)/maxH),.12,1)
+    const pad=Math.max(0,((stroke?172:132)-pw)*fit/2)
+    const left=atSide?(sideLeft?r.left-pw*fit-16-pad:r.right+16+pad):(innerWidth-pw*fit)/2
+    const upper=atSide?a.top-ph*fit*.46:above?a.top-(ph+extra)*fit-16:a.bottom+16
+    setXY(sizer,limit(left,5+pad,innerWidth-pw*fit-5-pad),limit(upper,top,innerHeight-(ph+extra)*fit-5))
+    sizer.style.setProperty('--fit',fit)
+    sizer.dataset.size=(stroke?'原画气泡 · '+cfg.strokeWidth+' px':Math.round(pw)+' × '+Math.round(ph)+' px')+(fit<.99?' · 缩略预览':'')
+    clearTimeout(sizeTimer)
+    if(!stroke||slider.type!=='range'||!slider.matches(':active'))sizeTimer=setTimeout(endSizePreview,1800)
+  }
+  const strokeInputs=[$('strokeWidth'),$('strokeAdjust')]
+  function setStroke(value){
+    const width=Number.isFinite(value)?limit(Math.round(value*2)/2,1,8):3
+    cfg.strokeWidth=width
+    $('sea').style.setProperty('--line-width',width+'px')
+    for(const slider of strokeInputs){
+      slider.value=width
+      slider.setAttribute('aria-valuetext',width+' 像素')
+      $(slider.id+'Out').textContent=width+' px'
+    }
+  }
+  const colors=[$('strokeColor'),$('strokeTint')]
+  function setStrokeColor(value,editing){
+    cfg.strokeColor=/^#[\da-f]{6}$/i.test(value)?value.toLowerCase():initialStroke
+    $('sea').style.setProperty('--stroke-color',cfg.strokeColor)
+    for(const swatch of colors){
+      if(swatch.value!==cfg.strokeColor)swatch.value=cfg.strokeColor
+      const hex=$(swatch.id+'Hex')
+      if(hex!==editing)hex.value=cfg.strokeColor.toUpperCase()
+    }
+  }
+  setStrokeColor(cfg.strokeColor)
+  for(const swatch of colors){
+    const hex=$(swatch.id+'Hex'),reset=$(swatch.id+'Reset')
+    function paint(value,field){
+      setStrokeColor(value,field)
+      sizePreview(field,true)
+    }
+    swatch.oninput=()=>paint(swatch.value,swatch)
+    swatch.onchange=()=>{paint(swatch.value,swatch);save()}
+    hex.oninput=()=>{
+      const code=hex.value.replace(/^#/,'')
+      if(/^[\da-f]{6}$/i.test(code))paint('#'+code,hex)
+    }
+    hex.onchange=()=>{setStrokeColor(cfg.strokeColor);save()}
+    hex.onkeydown=e=>{
+      if(e.key==='Enter'){e.preventDefault();hex.blur()}
+    }
+    reset.onclick=()=>{paint(initialStroke,reset);save()}
+  }
+  setStroke(cfg.strokeWidth)
+  for(const slider of strokeInputs){
+    slider.oninput=()=>{
+      setStroke(slider.valueAsNumber)
+      sizePreview(slider,true)
+    }
+    slider.onchange=save
+    slider.onpointerdown=()=>sizePreview(slider,true)
+    slider.onpointerup=slider.onpointercancel=slider.onlostpointercapture=()=>{
+      if(!previewingStroke())return
+      clearTimeout(sizeTimer)
+      sizeTimer=setTimeout(endSizePreview,1800)
+    }
+  }
+  function resizeBalance(value){
+    cfg.cardSize=limit(Math.round(value),0,160)
+    const size=Math.max(referenceSize,cfg.cardSize)
+    $('think').style.setProperty('--card',Math.round(438*size/100)+'px')
+    $('think').style.setProperty('--bubble',Math.round(3.25*size)+'px')
+    panel.style.setProperty('--wallet-scale',cardScale())
+    const hidden=cfg.cardSize===0,percent=cfg.cardSize+'%'
+    for(const slider of [$('cardSize'),$('scaleCard')]){
+      slider.value=cfg.cardSize
+      slider.setAttribute('aria-valuetext',hidden?'0%，余额框已隐藏':percent)
+    }
+    $('scaleOut').textContent=$('cardZoom').textContent=percent
+    $('viewWallet').textContent=hidden?'恢复 82%':'查看余额'
+    $('peek').textContent=hidden?'恢复 82%':'查看效果'
+    $('wallet').title=hidden?'余额框已隐藏，点此调整大小':'查看余额和今日用量'
+    $('wallet').setAttribute('aria-label',hidden?'调整余额框大小':'查看余额')
+    if(mode==='think'){
+      if(hidden){dragCard=null;close()}
+      else align(panel)
+    }
+  }
+  resizeBalance(cfg.cardSize)
+  $('scaleCard').oninput=$('cardSize').oninput=e=>{
+    resizeBalance(e.target.valueAsNumber)
+    sizePreview(e.target)
+  }
+  $('scaleCard').onchange=$('cardSize').onchange=save
+  $('think').title='按住拖动调整位置，滚动调整大小'
+  $('think').addEventListener('wheel',e=>{
+    if(e.ctrlKey||!e.deltaY||e.shiftKey||e.metaKey)return
+    e.stopPropagation();e.preventDefault()
+    resizeBalance(cfg.cardSize-Math.sign(e.deltaY));save()
+  },{passive:false})
+  sounds.mount({section:$('sound'),cfg,save,change:()=>{if(mode==='sound')align(panel)}})
+  $('soundSettings').onclick=()=>show('sound')
+  $('soundBack').onclick=()=>show('prefs')
+  $('rail').checked=cfg.rail
+  $('flip').checked=cfg.flip
+  $('flip').onchange=e=>{
+    cfg.flip=e.target.checked
+    place(x,y);save()
+  }
+  $('rail').onchange=e=>{
+    cfg.x=x/Math.max(1,innerWidth-w)
+    cfg.rail=e.target.checked
+    layout();reflect();save()
+  }
+  $('symbols').checked=cfg.symbols
+  $('matchOptions').hidden=!cfg.symbols
+  $('symbols').onchange=e=>{
+    cfg.symbols=e.target.checked
+    $('matchOptions').hidden=!cfg.symbols
+    fish.setSymbols?.(cfg.symbols);tasks?.sync();save();align(panel)
+  }
+  $('immersion').checked=cfg.immersion
+  $('immersion').onchange=e=>{cfg.immersion=e.target.checked;wake();save()}
+  function sizeThought(value){
+    cfg.thoughtSize=limit(Math.round(value/5)*5,70,150)
+    $('thoughtSize').value=cfg.thoughtSize
+    $('thoughtZoom').textContent=cfg.thoughtSize+'%'
+  }
+  sizeThought(cfg.thoughtSize)
+  $('thoughtSize').oninput=e=>{
+    sizeThought(e.target.valueAsNumber)
+    if(!note.classList.contains('thought'))pop('',layers['ponder-face'],true)
+    else alignThought()
+    clearTimeout(noteTimeout);noteTimeout=setTimeout(quiet,1400)
+  }
+  $('thoughtSize').onchange=save
+  $('thoughtScale').hidden=!cfg.thinkSticker
+  $('thinkSticker').checked=cfg.thinkSticker
+  $('thinkSticker').onchange=e=>{
+    cfg.thinkSticker=e.target.checked
+    $('thoughtScale').hidden=!cfg.thinkSticker
+    if(!cfg.thinkSticker&&note.classList.contains('thought'))quiet()
+    save()
+  }
+  for(const k of ['typing','snap','chatty','idleChat','stickers','autowalk','styleThink','thinkPet','fast','replyMood']){
+    $(k).checked=cfg[k]
+    $(k).onchange=()=>{cfg[k]=$(k).checked;save();if(k==='autowalk')life.reset(2);tune();tasks?.sync()}
+  }
+  $('home').onclick=()=>{close();cfg.x=cfg.y=1;cfg.mini=false;layout();save();fish.react('happy')}
+  $('mini').onclick=()=>{close();cfg.mini=true;layout();save()}
+  function watch(){
+    if(document.hidden){tune();return}
+    if(!container.isConnected&&ready())document.body.append(container)
+    if(!demo) {
+      const hide=!ready()
+      if(container.hidden!==hide)container.hidden=hide
+    }
+    tune()
+    if(container.hidden)return
+    offerThought()
+    tick()
+    if(Date.now()-lastCheck>=(data?.ok?60000:17000))refresh(!data?.ok)
+    if(!fetching&&data)considerWarning()
+    if(cfg.immersion&&!cfg.mini&&!thinking&&!mode&&!pos&&!switching&&note.hidden&&!life.held){
+      if(!immersed&&performance.now()-awake>=60000&&!pet.classList.contains('over')){
+        life.rest(2,true)
+        immersed=true;pet.classList.add('immersed')
+      }
+      if(immersed)return
+    }
+    if(!thinking&&!cfg.mini&&!pos&&!mode&&performance.now()>=nextChat){
+      nextChat=performance.now()+scriptLines.idleMs
+      if(cfg.idleChat&&note.hidden){wake();say(drawLine('idleLines'),scriptLines.bubbleMs,true)}
+    }
+    if(!thinking&&!sleep&&!pos&&!mode&&!life.held&&!cfg.autowalk&&performance.now()-awake>62000){
+      sleep=true;fish.react('sleep')
+    }
+  }
+  const lifetime=new AbortController(),signal=lifetime.signal
+  const on=(el,name,fn,capture=false)=>el.addEventListener(name,fn,{signal,capture,passive:true})
+  on(window,'resize',layout)
+  on(pet,'focusin',wake)
+  on(pet,'pointerenter',wake)
+  on(window,'blur',()=>{if(pos)finish({pointerId:pos.id},true)})
+  on(document,'visibilitychange',watch)
+  on(document,'pointerdown',e=>{if(mode&&!e.composedPath().includes(container))close()},true)
+  on(document,'keydown',e=>{if(mode&&e.key==='Escape')close()})
+  on(document.documentElement,'pointerleave',()=>{mx=my=-1e4})
+  on(document,'pointermove',e=>{
+    mx=e.clientX;my=e.clientY
+    if(pos||cfg.mini||frame||e.pointerType==='touch')return
+    const a=e.clientX,b=e.clientY
+    frame=requestAnimationFrame(()=>{
+      frame=0
+      const dx=(a-x-w*.5)/w,dy=(b-y-h*.43)/h
+      if(Math.abs(dx)<.62&&Math.abs(dy)<.55)over()
+      if(Math.abs(dx)<1.8&&Math.abs(dy)<1.45)wake()
+      fish.look((pet.classList.contains('mirror')?-dx:dx)/1.5,dy/1.3)
+    })
+  },true)
+  on(document,'input',e=>{
+    if(cfg.mini||board||!cfg.typing||pos||mode||thinking||switching||life.held||reduced.matches||
+       document.hidden||container.hidden||!e.target.closest?.(field)||!e.target.closest('#root'))return
+    // Observe cadence only. Do not read typed characters or the composer value.
+    const now=performance.now()
+    if(now-lastTyped>840){inputStart=now;editsInRow=0}
+    lastTyped=now
+    if(++editsInRow<3||now-inputStart<290||now-lastSignal<340)return
+    lastSignal=now
+    wake()
+    fish.react('type')
+  },true)
+  let interval
+  function answerFace(kind){
+    if(!using3D||!cfg.symbols||cfg.mini||disposed||thinking||pos||switching||document.hidden||container.hidden)return
+    wake()
+    if(kind==='tilt'){life.invoke('tilt');return}
+    life.rest(2.2,true)
+    fish.react(kind||'glasses')
+  }
+  fish.ready.then(()=>{
+    document.body.append(container)
+    layout();life.connect(fish,using3D);refresh();interval=setInterval(watch,1000)
+    tasks=taskCompanion({root:dom,options:cfg,layers,model:getModel,getPet:()=>({fish,using3D,switching}),lines:scriptLines,picture:taskImage,font:()=>typeface.family,initialPose,
+      phrase:n=>phrases.thinking(n),completion:kind=>{phrases.finish();answerFace(kind)},
+      wantReaction:()=>!!(cfg.symbols&&cfg.replyMood&&using3D&&!cfg.mini&&!document.hidden&&!container.hidden&&!switching),
+      failure:answerFace,
+      onRunning(v,rowBounds){
+        taskRunning=v
+        pendingThought=v
+        if(v)offerThought(rowBounds)
+        else if(note.classList.contains('thought'))quiet()
+      },
+      onMood(v){
+        thinking=v;pet.classList.toggle('thinking',v);wake()
+        const keepThought=taskRunning&&!board&&cfg.thinkPet&&note.classList.contains('thought')
+        if(v){life.rest(1);if(!keepThought)quiet()}
+        else{
+          if(!keepThought&&note.classList.contains('thought'))quiet()
+          life.rest(1.5)
+        }
+      },
+      done(){sounds.finish()}})
+    if(cfg.three)changeView(true)
+    else if(cfg.board)changeView(false,null,true)
+    if(demo&&document.getElementById('tryThink')){
+      const selector=document.getElementById('demoThink')
+      if(selector){
+        cfg.thinkArt=selector.value
+        selector.onchange=()=>{
+          cfg.thinkArt=selector.value
+          $('styleThink').checked=cfg.styleThink=true
+          tasks.refresh()
+        }
+      }
+      document.getElementById('tryThink').onclick=()=>{close();tasks.preview(document.getElementById('mockRow'))}
+    }
+    if(demo&&(innerWidth>650||innerHeight>=810)){show('think');clearTimeout(popupTimeout)}
+  }).catch(()=>{lifetime.abort();fish.destroy();container.remove()})
+  on(window,'pagehide',e=>{
+    if(e.persisted)return
+    disposed=true;quiet();clearTimeout(sizeTimer);clearTimeout(popupTimeout);clearTimeout(holdTimer);clearInterval(interval)
+    lifetime.abort();life.stop();tasks?.destroy();models.destroy();typeface.destroy();phrases.destroy();sounds.destroy();light.remove();fish.destroy();container.remove()
+  })
+}
+startFish()

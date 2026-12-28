@@ -1,0 +1,13 @@
+{
+  "name": "dsh-xiaoyuji",
+  "displayName": "小鱼机",
+  "version": "6.13.1",
+  "private": true,
+  "type": "module",
+  "main": "index.mjs",
+  "files": ["*.js", "*.mjs", "*.css", "dialogue.json", "cordis.patch.yml", "assets", "CREDITS.md"],
+  "description": "小鱼机 · 2D、3D 与静图桌宠。单击看余额，自定义举牌、字体与台词，可选 3D 表情联动。形象与模型由未腐化 UNROT 创作。",
+  "keywords": ["dsh", "dsh-plugin", "deepseek-harness"],
+  "icon": "./assets/head1.png",
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+}

@@ -1,0 +1,16 @@
+/* This shadow host belongs to the scrolling status row, not the fixed pet. */
+:host{all:initial!important;position:absolute!important;inset:0!important;display:block!important;pointer-events:none!important;user-select:none!important}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+#dive{position:absolute;display:flex;align-items:center;gap:7px;pointer-events:none;white-space:nowrap;font:500 14px/1.45 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;font-variant-numeric:tabular-nums;color:var(--xy-copy,#3d63bc)}
+#dive span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#dive small{font-size:12px;opacity:.8;flex:none}
+.portrait{flex:none;height:100%;aspect-ratio:4/5}
+.portrait canvas,.portrait img{display:block;width:100%;height:100%;object-fit:contain}
+.illustrated .portrait{aspect-ratio:1}
+.illustrated.ponderArt .portrait,#diveEmoji.ponderEmoji{aspect-ratio:1110/840}
+#diveEmoji{flex:none;width:auto;height:min(32px,92%);aspect-ratio:1;object-fit:contain}
+@media(prefers-reduced-motion:no-preference){
+  .illustrated .portrait img{animation:ponder 2.3s ease-in-out infinite;transform-origin:50% 85%}
+}
+@keyframes ponder{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(5deg) translateY(-2px)}}
