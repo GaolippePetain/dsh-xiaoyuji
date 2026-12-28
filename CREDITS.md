@@ -6,6 +6,17 @@
 
 [前往老师的小红书主页](https://www.xiaohongshu.com/user/profile/6a6cf85d0000000013032000)　·　[举牌原画](https://www.xiaohongshu.com/user/profile/6a6cf85d0000000013032000/6b2605e6000000002903e9d9)　·　[小鱼机跑到桌面上了！](https://www.xiaohongshu.com/user/profile/6a6cf85d0000000013032000/6b21ef59000000002501e357)
 
+## 桌宠软件
+
+| 软件 | 与小鱼机的关系 |
+| --- | --- |
+| [BUG Clicker](https://github.com/BUG-INVADE/Bug-Clicker-download) · BUG-INVADE | 用来打开 2D 角色包（.cvclk），查看角色互动并取得原始台词。 |
+| [MateEngine](https://github.com/shinyflvre/Mate-Engine) · Shinyflvres | 3D 桌宠演示所用软件，供参考 VRM 角色的散步、坐姿与互动表现。 |
+
+两款软件均未随本插件分发，使用时无需安装。角色设定、原画与模型的署名见本页顶部。
+
+## 角色与原画
+
 - **未腐化 UNROT** 的小鱼机原画和模型。2D 使用桌宠 PSD 中 11 个图层。3D 使用内置的 v0.3 VRM 原文件 assets/character.vrm。assets/mini-frame.png 是同一模型在思考栏里的第一帧缓存，供刚打开窗口时显示。
 - 角色台词从角色文件经 BUG Clicker 正常导入后取得。25 条原台词按角色包标注署名 DeepSeek。思考栏按顺序显示角色文件已有的句子。
 - `assets/tide.png` 来自《鱼尾.png》。按相连轮廓和背景色建立透明蒙版，保留人物、长发和尾鳍。1500 × 1000 像素的 RGB 逐项与原图核对，差异为零。未使用生成图片。

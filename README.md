@@ -25,7 +25,7 @@ github:GaolippePetain/dsh-xiaoyuji#0e26f1d59b1446c3eb9074f99969bb8beab6aac2
 保留其他插件和配置，不批准额外构建脚本。完成后核对版本、启用状态和是否需重启。
 ```
 
-一次安装包含 2D 原画、3D 模型和 15 款静图，无需另装 BUG Clicker 或下载素材。安装成功后，回到聊天页右下角找小鱼机。
+一次安装包含 2D 原画、3D 模型和 15 款静图。无需另装 BUG Clicker 或 MateEngine。安装成功后，回到聊天页右下角找小鱼机。
 
 <details>
 <summary><b>助手没有插件管理权限？展开查看手动安装方法</b></summary>
@@ -126,6 +126,13 @@ github:GaolippePetain/dsh-xiaoyuji#0e26f1d59b1446c3eb9074f99969bb8beab6aac2
 | 静图与头像 | 收起来时可以显示原头像、纯色小鱼或鱼娃娃。单击头像就能展开。 |
 
 更多选项和操作步骤见 [小鱼机使用说明](docs/使用说明.md)。
+
+## 桌宠软件与创作参考
+
+- **2D · [BUG Clicker](https://github.com/BUG-INVADE/Bug-Clicker-download)**　小鱼机的 2D 互动参考了老师的 BUG Clicker 角色包。原始台词从角色包导入，插件使用原画分层实现动作。
+- **3D · [MateEngine](https://github.com/shinyflvre/Mate-Engine)**　老师展示的 MateEngine 桌宠是散步、坐下和歪头等动作的参考。小鱼机在 Harness 内直接加载老师的 VRM 模型。
+
+感谢两款桌宠软件的开发者。插件自行实现了互动和渲染，未打包这两款软件。详见[素材与软件出处](CREDITS.md)。
 
 ## 升级说明
 
