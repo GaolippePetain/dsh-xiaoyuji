@@ -5,6 +5,46 @@ import vm from 'node:vm'
 
 const source = name => readFileSync(new URL('../'+name,import.meta.url),'utf8')
 
+function offsetSlider(){
+  const script=source('widget.js')
+  const bind=vm.runInNewContext(script.slice(script.indexOf('function bindOffsetRange('),
+    script.indexOf('function startFish('))+';bindOffsetRange')
+  const commits=[],values=[]
+  const range={min:-582,max:582,value:0,get valueAsNumber(){return Number(this.value)},
+    style:{},setPointerCapture(){},getBoundingClientRect:()=>({width:132})}
+  bind(range,v=>values.push(v),v=>commits.push(v))
+  const send=(type,x=0,y=0)=>range['onpointer'+type]({type:'pointer'+type,pointerType:'touch',
+    pointerId:1,isPrimary:true,clientX:x,clientY:y,preventDefault(){}})
+  return {range,values,commits,send}
+}
+
+test('touching the end of a position slider or scrolling cannot pin the bubble to the top',()=>{
+  for(const motion of [[],[[2,40],[50,41]]]){
+    const {range,commits,send}=offsetSlider()
+    send('down')
+    range.value=-582
+    range.oninput()
+    range.onchange()
+    for(const [x,y] of motion)send('move',x,y)
+    send('up')
+    assert.equal(range.valueAsNumber,0)
+    assert.deepEqual(commits,[])
+  }
+})
+
+test('touch offsets are previewed, rolled back on cancel and committed only on release',()=>{
+  const {range,values,commits,send}=offsetSlider()
+  send('down');send('move',10,1)
+  assert.equal(values.at(-1),100)
+  send('cancel')
+  assert.equal(values.at(-1),0)
+  assert.deepEqual(commits,[])
+  send('down');send('move',-10,1);send('up')
+  assert.deepEqual(commits,[-100])
+  range.value=-99;range.oninput();range.onchange()
+  assert.deepEqual(commits,[-100,-99])
+})
+
 test('exposes one web slot without needing a desktop-only dependency',()=>{
   const pkg=JSON.parse(source('package.json'))
   assert.equal(pkg.dsh.client.platform,'web')

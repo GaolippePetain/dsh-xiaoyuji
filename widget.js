@@ -2,6 +2,47 @@
 const mountId = 'dsh-xiaoyu-pet'
 const field = '[data-composer-input],[data-composer-card],[data-composer-seat],textarea,[role="textbox"][aria-multiline="true"],[contenteditable="true"]'
 const ready = () => demo || !!document.getElementById('root')?.querySelector(field)
+// A native range can jump to the touched position before a scroll starts.
+// Preview relative motion and only commit a completed horizontal touch drag.
+function bindOffsetRange(range,display,commit){
+  let gesture=null
+  range.style.touchAction='pan-y'
+  range.onpointerdown=e=>{
+    if(e.pointerType!=='touch'||!e.isPrimary)return
+    e.preventDefault()
+    const span=Number(range.max)-Number(range.min)
+    gesture={id:e.pointerId,x:e.clientX,y:e.clientY,initial:range.valueAsNumber,
+      value:range.valueAsNumber,unit:span/Math.max(1,range.getBoundingClientRect().width-16)}
+    range.setPointerCapture(e.pointerId)
+  }
+  range.onpointermove=e=>{
+    const a=gesture
+    if(!a||a.id!==e.pointerId||a.vertical)return
+    const dx=e.clientX-a.x,dy=e.clientY-a.y
+    if(!a.horizontal){
+      if(Math.max(Math.abs(dx),Math.abs(dy))<8)return
+      if(Math.abs(dx)<=Math.abs(dy)){a.vertical=true;return}
+      a.horizontal=true
+    }
+    range.value=Math.round(a.initial+dx*a.unit)
+    a.value=range.valueAsNumber
+    display(a.value)
+  }
+  range.onpointerup=range.onpointercancel=range.onlostpointercapture=e=>{
+    const a=gesture
+    if(!a||a.id!==e.pointerId)return
+    gesture=null
+    const ok=e.type==='pointerup'&&a.horizontal
+    range.value=ok?a.value:a.initial
+    display(range.valueAsNumber)
+    if(ok)commit(a.value)
+  }
+  range.oninput=()=>{
+    if(gesture)range.value=gesture.value
+    display(range.valueAsNumber)
+  }
+  range.onchange=()=>{if(!gesture)commit(range.valueAsNumber)}
+}
 function startFish(host,island){
   if(document.getElementById(mountId)) return
   const touch=island || (!demo && matchMedia('(pointer: coarse)').matches)
@@ -160,7 +201,7 @@ function startFish(host,island){
           strokeSlider('strokeAdjust','边框粗细')+colorRow('strokeTint')+
           '<label><span>左右位置</span><input type="range" id="cardX"><output id="outX"></output></label>'+
           '<label><span>上下位置</span><input type="range" id="cardY"><output id="outY"></output></label>'+
-          '<div class="caption">0% 隐藏余额框。方向键或滚轮每次调 1%，拖动余额框可换位置。</div>'+
+          '<div class="caption">'+(touch?'长按余额框再拖动，横拖滑杆可微调。点「位置复原」让余额框跟随小鱼机。':'0% 隐藏余额框。方向键或滚轮每次调 1%，拖动余额框可换位置。')+'</div>'+
           '<div class="actions"><button class="action" id="zero">位置复原</button><button class="action primary" id="peek">查看效果</button></div></section>'+
         '<section id="faces" class="sheet" hidden><header><button class="icon" id="faceBack" aria-label="返回余额框">‹</button><span>余额表情</span>'+closeBtn+'</header>'+
           '<div class="switch" id="faceTabs" role="group" aria-label="余额状态"></div><div class="caption" id="faceInfo" role="status"></div>'+
@@ -242,6 +283,7 @@ function startFish(host,island){
   const save=()=>{if(!demo) try{ localStorage.setItem(key,JSON.stringify(cfg)) } catch{}}
   const face=walletExpressions({$,cfg,save,show,skins,layers,demo})
   let w,h,x,y,mode='',popupTimeout=0,noteTimeout=0,fadeOver=0
+  let dragCard=null,skipClick=false
   let pos,awake=performance.now(),sleep=false,prevTap=0,taps=0,holdTimer,patAt=0
   let data=null,fetching=null,lastCheck=0,frame=0,snapMotion=null
   let inputStart=0,lastTyped=-Infinity,lastSignal=-Infinity,editsInRow=0
@@ -668,8 +710,9 @@ function startFish(host,island){
       // When parked at an edge, nest the pet inside the opening while the
       // frame is visible. Keep its saved parking position intact.
       nest(kind==='tide'&&!below&&!side&&!cfg.mini?Math.round(baseLeft+pw*.46-cx):0)
-      l=baseLeft+cfg[kind+'X']
-      t=baseTop+cfg[kind+'Y']
+      const preview=dragCard?.kind===kind?dragCard.offset:null
+      l=baseLeft+(preview?.x??cfg[kind+'X'])
+      t=baseTop+(preview?.y??cfg[kind+'Y'])
     }
     l=limit(l,gap,innerWidth-pw-gap)
     t=limit(t,top,bottom-ph-gap)
@@ -1433,40 +1476,47 @@ function startFish(host,island){
     save();offsetControls();align(panel)
   }
   for(const axis of ['X','Y']){
-    $('card'+axis).oninput=e=>{
-      const v=e.target.valueAsNumber
-      cfg[frameKind()+axis]=v;$('out'+axis).textContent=(v>0?'+':'')+v
-    }
-    $('card'+axis).onchange=save
+    const range=$('card'+axis)
+    bindOffsetRange(range,v=>{$('out'+axis).textContent=(v>0?'+':'')+v},
+      v=>{cfg[frameKind()+axis]=v;save()})
   }
   $('zero').onclick=()=>{const k=frameKind();cfg[k+'X']=cfg[k+'Y']=0;offsetControls();save()}
-  let dragCard=null,skipClick=false
   $('think').onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0||mode!=='think'||e.target.closest('button,a'))return
     skipClick=false
-    if(!e.isPrimary||e.button!==0||e.target.closest('button,a'))return
     const kind=frameKind()
     dragCard={id:e.pointerId,x:e.clientX,y:e.clientY,kind,
+      holdUntil:e.pointerType==='touch'?e.timeStamp+250:0,
       ox:parseFloat(panel.style.getPropertyValue('--x')),oy:parseFloat(panel.style.getPropertyValue('--y'))}
     $('think').setPointerCapture(e.pointerId)
     clearTimeout(popupTimeout)
   }
   $('think').onpointermove=e=>{
     const a=dragCard
-    if(!a||a.id!==e.pointerId||mode!=='think')return
+    if(!a||a.id!==e.pointerId||mode!=='think'||a.swipe)return
     const dx=e.clientX-a.x,dy=e.clientY-a.y
-    if(!skipClick&&Math.hypot(dx,dy)<4)return
+    if(!skipClick&&Math.hypot(dx,dy)<(a.holdUntil?8:4))return
     skipClick=true
+    // A swipe stays a swipe even when the finger pauses before lifting.
+    if(e.timeStamp<a.holdUntil){a.swipe=true;return}
     const gap=a.kind==='board'?0:6
     const edge=innerWidth-panel.offsetWidth*cardScale()-gap
     let left=limit(a.ox+dx,gap,edge)
     if(a.kind==='board'&&cfg.snap)left=left<12?0:edge-left<12?edge:left
-    cfg[a.kind+'X']=Math.round(left-baseLeft)
-    cfg[a.kind+'Y']=Math.round(limit(a.oy+dy,top,bottom-panel.offsetHeight*cardScale()-gap)-baseTop)
+    a.offset={x:Math.round(left-baseLeft),
+      y:Math.round(limit(a.oy+dy,top,bottom-panel.offsetHeight*cardScale()-gap)-baseTop)}
     align(panel)
   }
   $('think').onpointercancel=$('think').onlostpointercapture=$('think').onpointerup=e=>{
-    if(!dragCard||dragCard.id!==e.pointerId)return
-    dragCard=null;if(skipClick)save()
+    const a=dragCard
+    if(!a||a.id!==e.pointerId)return
+    dragCard=null
+    if(a.offset&&mode==='think'&&a.kind===frameKind()){
+      if(e.type==='pointerup'){
+        cfg[a.kind+'X']=a.offset.x;cfg[a.kind+'Y']=a.offset.y;save()
+      }
+      align(panel)
+    }
     if(!panel.matches(':hover'))timer()
   }
   function endSizePreview(){
