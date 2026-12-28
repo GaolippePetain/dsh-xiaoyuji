@@ -22,14 +22,14 @@
 github:GaolippePetain/dsh-xiaoyuji
 ```
 
-**复制下方整段，发到 DeepSeek Harness 桌面端的对话框。** 助手需要联网和插件管理权限。如果出现授权提示，请核对来源后确认。
+**交给 Harness 助手安装 6.14.0** 时，复制下方整段发到桌面端对话框。助手需要联网和插件管理权限。如果出现授权提示，请核对来源后确认。
 
 ```text
 请在当前 DeepSeek Harness 桌面配置中安装并启用小鱼机 6.14.0。
 用 plugin_manager 的 list_bundles 检查是否已有 dsh-xiaoyuji 或旧版 dsh-xiaoyu。
 如已安装，报告版本和启用状态，不覆盖、不重复安装。
 如未安装，用 install_bundle，设置 enabled 为 true，target 使用下一行的完整地址。
-github:GaolippePetain/dsh-xiaoyuji
+github:GaolippePetain/dsh-xiaoyuji#4375393babc2613ec1c6a23be053aac12cb165f4
 保留其他插件和配置，不批准额外构建脚本。完成后核对版本、启用状态和是否需重启。
 ```
 
@@ -38,10 +38,10 @@ github:GaolippePetain/dsh-xiaoyuji
 <details>
 <summary><b>助手没有插件管理权限？展开查看手动安装方法</b></summary>
 
-打开「插件 → 添加插件」，粘贴下面这行地址，点「安装 → 立即启用」。也可以选择解压后包含 package.json 的目录。
+在「插件 → 添加插件」中粘贴下面的地址可以固定安装 6.14.0。点「安装 → 立即启用」。也可以选择解压后包含 package.json 的目录。
 
 ```text
-github:GaolippePetain/dsh-xiaoyuji
+github:GaolippePetain/dsh-xiaoyuji#4375393babc2613ec1c6a23be053aac12cb165f4
 ```
 
 如果没有出现，等当前任务结束后完全退出并重开 Harness。已安装旧版时请先看[升级说明](#升级说明)。
