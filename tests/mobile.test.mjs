@@ -150,3 +150,24 @@ test('on Go wait for slot selection, dispose and remount without a composer',()=
   p.leave()
   assert.deepEqual(p.starts,['go','stop','go','stop'])
 })
+
+test('Go publishes touch bounds synchronously, before a delayed first frame',()=>{
+  const regions=new Set(),controller=new AbortController()
+  const seat={prepend(box){regions.add(box)}}
+  const dom={
+    getElementById:id=>({hidden:id!=='hit',getBoundingClientRect:()=>({left:20,top:46,width:72,height:90})}),
+    addEventListener(){}
+  }
+  class Observer{observe(){} disconnect(){}}
+  const register=vm.runInNewContext(source('mobile.js')+';registerPetTouches',{
+    performance,innerWidth:360,innerHeight:700,getComputedStyle:()=>({visibility:'visible'}),
+    MutationObserver:Observer,ResizeObserver:Observer,
+    requestAnimationFrame:()=>1,cancelAnimationFrame(){},clearTimeout,
+    document:{createElement:()=>({dataset:{},style:{},setAttribute(){},remove(){regions.delete(this)}})}
+  })
+  register(seat,dom,controller.signal)
+  assert.equal(regions.size,1)
+  assert.match([...regions][0].style.cssText,/left:20px;top:46px;width:72px;height:90px/)
+  controller.abort()
+  assert.equal(regions.size,0)
+})

@@ -19,7 +19,9 @@ canvas{width:100%;height:100%;display:block;pointer-events:none;filter:drop-shad
 #panel,#note{width:max-content;--tail:65%;--sign:1;--below:1}
 #panel{pointer-events:auto;z-index:2}
 #note{max-width:min(232px,90vw)}
-.sheet{background:#fff;border:3px solid var(--ink);border-radius:23px;box-shadow:inset 0 -4px 0 #e8f3ff;animation:surface .23s cubic-bezier(.25,1.35,.55,1);transform-origin:var(--tail) 85%;width:min(294px,calc(100vw - 16px));padding:15px 16px 17px;max-height:calc(100vh - 64px);overflow:auto;scrollbar-width:thin}
+.sheet{background:#fff;border:3px solid var(--ink);border-radius:23px;box-shadow:inset 0 -4px 0 #e8f3ff;animation:sheet-in .14s ease-out;width:min(294px,calc(100vw - 16px));padding:15px 16px 17px;max-height:calc(100vh - 64px);overflow:auto;scrollbar-width:thin}
+/* The close key and first row must be tappable at their final positions immediately. */
+@keyframes sheet-in{from{opacity:0}to{opacity:1}}
 .puff{border-width:2.5px;border-radius:24px;font-size:14px;font-weight:650;padding:9px 16px 11px;line-height:1.4;text-align:center;animation:surface .25s ease-out}
 header{display:flex;align-items:center;gap:8px;margin:0 0 11px;font-weight:700;font-size:16px;color:var(--ink)}
 header span{flex:1}
@@ -163,9 +165,60 @@ select,#threshold{min-width:0;width:78px;cursor:text}
 
 /* Portraits, motion and expression preferences. */
 .sheet{overscroll-behavior:contain;scrollbar-color:#d0ddf6 transparent}
-#prefs{width:min(310px,calc(100vw - 14px));max-height:min(660px,calc(100vh - 62px))}
-#prefs .part{border-block:1px solid #e2eafb;margin:5px 0;padding:3px 0}
-#prefs header{position:sticky;top:-14px;z-index:1;background:white;padding:10px 0 8px;margin:-10px 0 4px}
+#prefs{position:relative;width:min(310px,calc(100vw - 14px));max-height:min(660px,calc(100vh - 62px))}
+#prefBar{position:sticky;top:-14px;z-index:2;background:white;padding:12px 0 0;margin:-14px 0 0}
+#prefs header{margin:0 0 5px}
+#prefNav{display:flex;gap:3px;box-shadow:inset 0 -1px #e1e8f6}
+#prefNav button{flex:1;line-height:33px;font-size:13px;color:#516587;font-weight:550;border-bottom:2px solid transparent}
+#prefNav button:hover,#prefNav button[aria-current]{color:#1947c2}
+#prefNav button[aria-current]{font-weight:700;border-color:#355fdb}
+#prefs .prefGroup{padding:10px 0}
+#prefs .prefGroup+.prefGroup{border-top:1px solid #e1e8f6}
+#updatePrefs{border-bottom:1px solid #e1e8f6;padding-bottom:10px;margin-bottom:12px}
+#prefs .versionRow{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#prefs .versionRow h3{margin:0}
+#checkUpdate{padding:6px 11px;font-size:13px}
+#upgrade{width:min(294px,calc(100vw - 16px))}
+#upgrade header{margin-bottom:6px}
+#releaseLine{display:flex;align-items:center;gap:12px;min-height:74px}
+#upgradeArt{width:58px;height:66px;object-fit:contain;flex:none}
+#upgradeVersion{font-size:14px;font-weight:650;color:#1c46ad;font-variant-numeric:tabular-nums}
+#upgradeMsg{font-size:13px;color:#465779;line-height:1.55;margin-top:3px;overflow-wrap:anywhere}
+#upgrade .actions{margin:13px 0 0}
+#upgrade a.action{text-decoration:none;text-align:center;display:grid;place-items:center}
+#upgrade button:disabled,#checkUpdate:disabled{opacity:.65;cursor:progress}
+#prefs h3{color:var(--ink);font-size:14px;margin:2px 0 9px}
+#prefs input,#prefs button,#prefs select{scroll-margin-block:92px 16px}
+#prefs #sizes label:not(#syncRow){display:grid;grid-template-columns:6.2em minmax(0,1fr) 3.1em;gap:7px}
+#prefs #sizes input[type=range]{width:100%;min-width:0}
+#prefs #sizes output{width:auto;color:#284da8;font-variant-numeric:tabular-nums}
+#prefs #syncRow{color:#304d83;cursor:pointer}
+#prefs #framePrefs{margin-top:8px}
+#prefs #sizes .switch{margin:0 0 6px}
+#prefs .actions:last-child{margin-bottom:2px}
+#prefs #looks .strokeSlider{display:grid;grid-template-columns:6.2em minmax(0,1fr) 3.1em;gap:7px}
+#prefs #looks .strokeSlider input{width:100%;min-width:0}
+#prefs #looks .strokeSlider output{width:auto}
+#quick .link{color:#244fb9;font-size:13px;font-weight:600;line-height:26px;padding:0 5px}
+#quick .link:hover{text-decoration:underline}
+#quick.editing{width:min(304px,calc(100vw - 18px));padding:14px}
+#quick.editing #favorites button[aria-pressed=true]{background:#315bcc;color:white;border-color:#315bcc}
+#quickEditor .caption{margin:10px 0 9px}
+#quickChoices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#quickChoices .action{font-size:12px;background:white;border:1px solid #dbe4f7;padding:6px 1px}
+#quickChoices .action:hover{background:#f1f5ff}
+#quickChoices .action[aria-pressed=true]{color:#2048b3;border-color:#4b71d5;background:#e8efff}
+#quickEditor .actions{margin:12px 0 0}
+#quick #shortcuts{gap:6px;align-items:center}
+#quick #allActs{margin-left:auto;white-space:nowrap}
+#quick #pin{text-align:left}
+:host([data-touch]) #quick :is(.link,#pin,#allActs){min-height:32px}
+@media(max-height:360px){
+  #prefs #prefBar{padding-top:5px}
+  #prefs header{margin-bottom:0}
+  #prefNav button{line-height:28px}
+  #prefs input,#prefs button,#prefs select{scroll-margin-top:74px}
+}
 .action.primary,.action[aria-pressed=true]{background:#365ed5;color:white}
 .action.primary:hover,.action[aria-pressed=true]:hover{background:#234dbd}
 #mapping select,#frameRate{width:150px;font:inherit;font-size:13px;cursor:pointer;color:#244587;border:1px solid #d3dff4;border-radius:9px;padding:6px;background:#f6f9ff}
@@ -311,7 +364,7 @@ select,#threshold{min-width:0;width:78px;cursor:text}
 #note.imageOnly #emote{width:94px;height:86px;display:block}
 /* The speech and thinking balloons share UNROT's outline and the small
    connector. Keep art-only completion notices unframed. */
-#note:not(.imageOnly){max-width:min(292px,92vw)}
+#note:not(.imageOnly){max-width:min(292px,92vw);transform-origin:0 0;transform:translate3d(var(--x),var(--y),0) scale(var(--say-scale,1))}
 #note:not(.imageOnly) :is(#measure,#spoken){text-wrap:pretty}
 #note:not(.imageOnly) #measure{align-self:center}
 #note:not(.imageOnly) .puff{
@@ -360,6 +413,6 @@ select,#threshold{min-width:0;width:78px;cursor:text}
 :host([data-touch]) #panel .sheet label{min-height:38px}
 :host([data-touch]) #panel .sheet input[type=range]{height:32px;touch-action:none}
 :host([data-touch]) #panel .sheet input[type=checkbox]{width:20px;height:20px}
-:host([data-touch]) #think[data-shape=board]{max-width:calc(var(--xy-room) * .766)}
-:host([data-touch]) #think[data-shape=tide]{max-width:calc(var(--xy-room) * 1.48)}
-:host([data-touch]) #think[data-shape=bubble]{max-width:var(--xy-room)}
+:host([data-touch]) #think[data-shape=board]{max-width:calc(var(--xy-wallet-room) * .766)}
+:host([data-touch]) #think[data-shape=tide]{max-width:calc(var(--xy-wallet-room) * 1.48)}
+:host([data-touch]) #think[data-shape=bubble]{max-width:var(--xy-wallet-room)}

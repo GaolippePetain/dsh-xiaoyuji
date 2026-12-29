@@ -72,6 +72,30 @@ function bindOffsetRange(range,display,commit){
   }
   range.onchange=()=>{if(!gesture)commit(range.valueAsNumber)}
 }
+function actionSet(view){
+  const common=['pat','happy','tilt','dance','poke','play','stretch','combo']
+  if(view==='3d')return common.concat('walk','sit','glasses','loading','surprise','sweat','cry')
+  return view==='2d'?common.concat('loading'):common
+}
+function quickList(view,saved){
+  const all=actionSet(view)
+  const initial=['pat','happy','tilt','dance',...(view==='3d'?['sit','walk']:view==='static'?['stretch','play']:['stretch','loading'])]
+  const requested=Array.isArray(saved?.[view])?saved[view]:[]
+  return [...new Set([...requested.filter(act=>all.includes(act)),...initial])].slice(0,6)
+}
+function assignQuick(slots,index,act){
+  const existing=slots.indexOf(act)
+  if(existing>=0)slots[existing]=slots[index]
+  slots[index]=act
+}
+// Prefer the requested size above the pet. Try below and then alongside
+// before reducing it, leaving the input, thought dot and action keys clear.
+function fitChat(ratio,width,height,dot,above,below,side,availableHeight){
+  const up=above/(height+dot),down=below/(height+dot)
+  const across=Math.min(side/(width+dot),availableHeight/height)
+  const scale=Math.min(ratio,Math.max(.01,up,down,across))
+  return {scale,side:scale>up&&scale>down,below:scale>up&&scale<=down}
+}
 function startFish(host,island){
   if(document.getElementById(mountId)) return
   const touch=island || (!demo && matchMedia('(pointer: coarse)').matches)
@@ -162,20 +186,34 @@ function startFish(host,island){
             '<div id="low" hidden><span id="notice" role="status"></span><button id="later" title="30 分钟后提醒" aria-label="30 分钟后提醒">稍后提醒</button>'+
               '<a id="topUp" href="https://platform.deepseek.com/top_up" target="_blank" rel="noopener noreferrer">去充值 ↗</a></div>'+
           '</div></section>'+
-        '<section id="quick" class="sheet" aria-label="快捷动作" hidden><header><span>来玩吧</span>'+closeBtn+'</header>'+
-          '<div id="favorites"></div><div id="shortcuts"><button id="pin"></button><button id="allActs">全部动作 ›</button></div></section>'+
+        '<section id="quick" class="sheet" aria-label="快捷动作" hidden><header><span id="quickTitle">来玩吧</span>'+
+          '<button id="editQuick" class="link" aria-label="编辑快捷动作">编辑</button>'+closeBtn+'</header>'+
+          '<div id="favorites" role="group" aria-label="快捷动作栏"></div>'+
+          '<div id="quickEditor" hidden><div id="quickHint" class="caption" aria-live="polite"></div>'+
+            '<div id="quickChoices" role="group" aria-label="可选动作"></div>'+
+            '<div class="actions"><button id="resetQuick" class="link">恢复默认</button><button id="cancelQuick" class="action">取消</button><button id="finishQuick" class="action primary">完成</button></div></div>'+
+          '<div id="shortcuts"><button id="pin"></button><button id="allActs">全部动作 ›</button></div></section>'+
         '<section id="price" class="sheet" hidden><header><button id="back" class="icon" aria-label="返回余额">‹</button>'+
           '<span>峰谷单价</span>'+closeBtn+'</header><div id="next"></div>'+
           '<div class="caption">人民币 / 百万 tokens</div>'+
           '<table><thead><tr><th>模型</th><th>时段</th><th>命中</th><th>未命中</th><th>输出</th></tr></thead><tbody></tbody></table>'+
           '<div class="caption">命中与未命中均指输入缓存。北京时间工作日 09–12 时、14–18 时为峰价，周末和法定节假日全天谷价。</div></section>'+
-        '<section id="prefs" class="sheet" hidden><header><span>小鱼机</span><div class="credit">设定来源 <strong>未腐化 UNROT</strong></div>'+closeBtn+'</header>'+
+        '<section id="prefs" class="sheet" hidden><div id="prefBar"><header><span>小鱼机</span><div class="credit">设定来源 <strong>未腐化 UNROT</strong></div>'+closeBtn+'</header>'+
+          '<nav id="prefNav" aria-label="设置分组"><button aria-controls="sizes">大小</button><button aria-controls="looks">外观</button><button aria-controls="behaviors">互动</button><button aria-controls="alerts">提醒</button></nav></div>'+
+          '<div id="sizes" class="prefGroup">'+
           '<div class="switch" role="group" aria-label="切换形象"><button id="twoD" aria-pressed="true">2D 原画</button><button id="threeD" aria-pressed="false">3D 模型</button><button id="staticD" aria-pressed="false">静图</button></div>'+
-          '<div class="actions"><button id="wardrobe" class="action">静图与头像</button><button id="pickThinking" class="action">思考栏配图</button></div>'+
-          '<label id="tapRow"><span>左键单击直接看余额</span><input id="tapBalance" type="checkbox"></label>'+
-          '<label id="railRow" hidden><span>静图松手后贴边</span><input id="rail" type="checkbox"></label>'+
-          '<label id="flipRow" hidden><span>静图换边自动翻转</span><input id="flip" type="checkbox"></label>'+
           '<div id="loadHint" role="status" hidden></div>'+
+          '<label><span>桌宠大小</span><input id="size" type="range" min="65" max="155" step="5"><output id="zoom"></output></label>'+
+          '<label><span>余额框大小</span><input id="cardSize" type="range" min="0" title="0% 隐藏余额框，可用方向键微调" max="160" step="1"><output id="cardZoom"></output></label>'+
+          '<label><span>对话气泡大小</span><input id="chatSize" type="range" min="0" max="160" step="1"><output id="chatZoom"></output></label>'+
+          '<label id="thoughtScale"><span>思考气泡大小</span><input id="thoughtSize" type="range" min="70" max="150" step="5"><output id="thoughtZoom" for="thoughtSize"></output></label>'+
+          '<label id="bounceRow"><span>回弹幅度</span><input id="spring" type="range" min="0" max="200" step="5"><output id="springValue"></output></label>'+
+          '<label id="syncRow"><span>对话气泡跟随余额框缩放</span><input id="syncChat" type="checkbox"></label>'+
+          '<div class="actions"><button class="action" id="testChat">预览对话</button><button class="action" id="viewWallet">查看余额</button></div></div>'+
+          '<div id="looks" class="prefGroup"><h3>形象与外观</h3>'+
+          '<div class="actions"><button id="wardrobe" class="action">静图与头像</button><button id="pickThinking" class="action">思考栏配图</button></div>'+
+          '<div class="actions"><button class="action" id="placement">样式与位置</button><button id="editFont" class="action">自定义字体</button></div>'+
+          strokeSlider('strokeWidth','气泡边框粗细')+colorRow('strokeColor')+
           '<div id="framePrefs"><label><span>桌宠帧率</span><select id="frameRate" aria-describedby="frameStats frameHint">'+
             '<option value="30">30 帧/秒</option><option value="60" selected>60 帧/秒（默认）</option>'+
             '<option value="120">120 帧/秒</option><option value="screen">跟随屏幕刷新率</option></select></label>'+
@@ -183,38 +221,48 @@ function startFish(host,island){
           '<input type="file" accept=".vrm" id="modelFile" hidden>'+
           '<button class="action" id="chooseModel" hidden>选择小鱼机的 .vrm 文件</button>'+
           '<button class="action" id="forgetModel" hidden>移除本机保存的 3D 副本</button>'+
-          '<label><span>桌宠大小</span><input id="size" type="range" min="65" max="155" step="5"><output id="zoom"></output></label>'+
-          '<label id="bounceRow"><span>回弹幅度</span><input id="spring" type="range" min="0" max="200" step="5"><output id="springValue"></output></label>'+
-          '<div class="part"><label><span>余额框大小</span><input id="cardSize" type="range" min="0" title="0% 隐藏余额框，可用方向键微调" max="160" step="1"><output id="cardZoom"></output></label>'+
-          strokeSlider('strokeWidth','气泡边框粗细')+colorRow('strokeColor')+
-          '<div class="actions"><button class="action" id="placement">样式与位置</button><button class="action" id="viewWallet">查看余额</button></div></div>'+
           '<div id="perfOpts"><label><span>3D 流畅优先</span><input id="fast" type="checkbox"></label><div class="caption">显示 3D 时减轻壁纸和玻璃模糊，关闭即可恢复。</div></div>'+
+          '<div class="actions"><button class="action" id="mini">收成头像</button><button class="action" id="home">回到右下角</button></div></div>'+
+          '<div id="behaviors" class="prefGroup"><h3>动作与互动</h3>'+
+          '<div class="actions"><button class="action" id="customQuick">编辑快捷动作</button><button id="playroom" class="action">动作与台词</button></div>'+
+          '<div class="actions"><button id="gestures" class="action">手势设置</button><button id="editPhrases" class="action">台词与完成提示</button></div>'+
+          '<label id="tapRow"><span>左键单击直接看余额</span><input id="tapBalance" type="checkbox"></label>'+
+          '<label id="railRow" hidden><span>静图松手后贴边</span><input id="rail" type="checkbox"></label>'+
+          '<label id="flipRow" hidden><span>静图换边自动翻转</span><input id="flip" type="checkbox"></label>'+
+          '<label><span>靠近边缘时吸附</span><input id="snap" type="checkbox"></label>'+
           '<label><span>自主活动</span><input id="autowalk" type="checkbox"></label>'+
           '<div id="walkHelp" class="caption"></div>'+
           '<label><span>沉浸模式</span><input id="immersion" type="checkbox" aria-describedby="immersionHelp"></label>'+
           '<div id="immersionHelp" class="caption">空闲 1 分钟后缩小、变淡。鼠标靠近时恢复。</div>'+
-          '<label><span>桌宠跟着思考</span><input id="thinkPet" type="checkbox"></label>'+
-          '<label id="thinkStickerRow"><span>思考时冒出表情气泡</span><input id="thinkSticker" type="checkbox" aria-describedby="thoughtHelp"></label>'+
-          '<label id="thoughtScale"><span>思考气泡大小</span><input id="thoughtSize" type="range" min="70" max="150" step="5"><output id="thoughtZoom" for="thoughtSize"></output></label>'+
-          '<div class="caption" id="thoughtHelp">2D、3D 的托腮气泡会陪到回复结束。托腮静图自带的字泡随人物缩放。</div>'+
-          '<div class="part" id="symbolPrefs"><label><span>3D 自动表情</span><input id="symbols" type="checkbox"></label>'+
-          '<div class="caption">思考时转圈，余额提醒时冒出感叹号，完成时戴眼镜。</div>'+
-          '<div id="matchOptions"><label><span>按回答内容换表情</span><input id="replyMood" type="checkbox"></label>'+
-          '<div class="caption">仅在 3D 模式下，本地匹配本轮最终回答的关键词。不保存、不上传。</div></div></div>'+
-          '<label><span>思考栏小鱼机</span><input id="styleThink" type="checkbox"></label>'+
-          '<div class="actions"><button id="soundSettings" class="action">音效与铃声</button><button id="gestures" class="action">手势设置</button></div>'+
-          '<div class="actions"><button id="editPhrases" class="action">台词与完成提示</button><button id="editFont" class="action">自定义字体</button></div>'+
-          '<div class="actions"><button id="playroom" class="action primary">动作与台词</button><button class="action" id="mini">收成头像</button></div>'+
+          '<label id="typeRow"><span>连续输入时轻轻回应</span><input id="typing" type="checkbox"></label>'+
           '<label><span>互动时说话</span><input id="chatty" type="checkbox"></label>'+
           '<label><span>偶尔主动说话</span><input id="idleChat" type="checkbox"></label>'+
           '<label><span>对话与思考台词配图</span><input id="stickers" type="checkbox"></label>'+
+          '<div class="part" id="symbolPrefs"><label><span>3D 自动表情</span><input id="symbols" type="checkbox"></label>'+
+          '<div class="caption">思考时转圈，余额提醒时冒出感叹号，完成时戴眼镜。</div>'+
+          '<div id="matchOptions"><label><span>按回答内容换表情</span><input id="replyMood" type="checkbox"></label>'+
+          '<div class="caption">仅在 3D 模式下，本地匹配本轮最终回答的关键词。不保存、不上传。</div></div></div></div>'+
+          '<div id="alerts" class="prefGroup">'+
+          '<div id="updatePrefs"><div class="versionRow"><h3>小鱼机 '+buildVersion+'</h3><button class="action" id="checkUpdate">检查更新</button></div>'+
+          '<label><span>自动检查更新</span><input id="autoUpdate" type="checkbox" aria-describedby="updateInfo"></label>'+
+          '<div class="caption" id="updateInfo" role="status"></div></div><h3>提醒与声音</h3>'+
+          '<div class="actions"><button id="soundSettings" class="action">音效与铃声</button></div>'+
           '<label><span>低余额提醒</span><input id="alertOn" type="checkbox"></label>'+
           '<div id="alertPrefs"><label><span>余额不高于</span><input id="threshold" type="number" min="0" max="99999" step=".01" aria-label="低余额提醒金额">元</label>'+
           '<div class="caption">每 30 分钟提醒一次，降到 1 元和耗尽时会提前提醒。</div></div>'+
-          '<label><span>靠近边缘时吸附</span><input id="snap" type="checkbox"></label>'+
-          '<label id="typeRow"><span>连续输入时轻轻回应</span><input id="typing" type="checkbox"></label>'+
-          '<div class="actions"><button class="action" id="home">回到右下角</button></div>'+
+          '<h3 id="thoughtHeading" class="part">思考状态</h3>'+
+          '<label><span>桌宠跟着思考</span><input id="thinkPet" type="checkbox"></label>'+
+          '<label><span>思考栏小鱼机</span><input id="styleThink" type="checkbox"></label>'+
+          '<label id="thinkStickerRow"><span>思考时冒出表情气泡</span><input id="thinkSticker" type="checkbox" aria-describedby="thoughtHelp"></label>'+
+          '<div class="caption" id="thoughtHelp">2D、3D 的托腮气泡会陪到回复结束。托腮静图自带的字泡随人物缩放。</div></div>'+
           '<div class="caption">靠近我，点 ¥ 看余额，点 ✦ 选动作。按住可以把我提起来。</div></section>'+
+        '<section id="upgrade" class="sheet" hidden aria-labelledby="upgradeTitle">'+
+          '<header><span id="upgradeTitle">小鱼机更新</span>'+closeBtn+'</header>'+
+          '<div id="releaseLine"><img alt="" id="upgradeArt"><div><strong id="upgradeVersion"></strong>'+
+          '<div id="upgradeMsg" role="status"></div></div></div>'+
+          '<div class="actions"><button id="laterUpdate" class="action">稍后</button>'+
+          '<button id="installUpdate" class="action primary">立即更新</button>'+
+          '<a id="getUpdate" class="action primary" target="_blank" rel="noopener noreferrer" hidden>下载新版</a></div></section>'+
         '<section id="art" class="sheet" hidden><header><button class="icon" id="artBack" aria-label="返回设置">‹</button><span>小鱼机图册</span>'+closeBtn+'</header>'+
           '<div class="switch" id="artTabs"><button data-kind="skin">静图</button><button data-kind="miniIcon">收起头像</button><button data-kind="thinkArt">思考栏</button></div>'+
           '<div id="artGrid"></div><div class="caption" id="artTip"></div>'+
@@ -259,7 +307,7 @@ function startFish(host,island){
   const defaults={single:'balance',double:'dance',hold:'stretch',right:'quick',rub:'pat'}
   const cfg={x:1,y:1,size:100,cardSize:82,typing:false,typingV2:true,chatty:true,snap:true,mini:false,three:false,board:false,beep:true,volume:46,doneSound:true,lowSound:false,styleThink:true,thinkPet:true,fast:true,autowalk:true,alertOn:true,threshold:5,...defaults}
   Object.assign(cfg,{paper:'thought-frame',rail:true,flip:true,previousTap:'zone',symbols:true,replyMood:false,fontChoice:'',phraseEdits:{},donePopup:'both',skin:'board',miniIcon:'head1',thinkArt:'model',spring:100,shape:'bubble',keep:false,idleChat:true,stickers:true,
-    frameRate:60,faces:{},tideX:0,tideY:0,bubbleX:0,bubbleY:0,boardX:0,boardY:0,
+    frameRate:60,faces:{},quickSlots:{},syncChat:true,chatSize:100,autoUpdate:true,updateLater:0,tideX:0,tideY:0,bubbleX:0,bubbleY:0,boardX:0,boardY:0,
     bubble67:true,strokeWidth:3,strokeColor:initialStroke,zoomSign:false,immersion:false,thinkSticker:true,thoughtSize:100,signTap:'talk',previousSignTap:'talk',squeezeVolume:-1,finishVolume:-1,lowVolume:-1})
   if(demo) Object.assign(cfg,{x:innerWidth>650 ? .88 : .63,y:.81,size:120,shape:'bubble',cardSize:82})
   if(touch) Object.assign(cfg,{size:75,cardSize:70})
@@ -275,11 +323,15 @@ function startFish(host,island){
     // Earlier installs wrote the old default true on every settings change.
     if(saved?.typingV2!==true){cfg.typing=false;cfg.typingV2=true}
     if(saved?.idleChat===undefined&&saved?.chatty===false)cfg.idleChat=false
+    // Hiding the wallet in an older version never muted speech.
+    if(saved?.syncChat===undefined&&saved?.cardSize===0)cfg.syncChat=false
   }catch{}
   let canvas=pet.querySelector('canvas'),fish=createFish(canvas,layers,{frameRate:cfg.frameRate,touch})
   if(touch)$('perfOpts').querySelector('.caption').textContent='降低 3D 绘制分辨率，减轻手机负担。关闭可恢复原画质。'
   cfg.size=limit(cfg.size,65,155)
   cfg.cardSize=limit(Math.round(cfg.cardSize),0,160)
+  cfg.chatSize=limit(Math.round(cfg.chatSize),0,160)
+  const chatPercent=()=>cfg.syncChat?cfg.cardSize:cfg.chatSize
   // Keep small type, artwork and the connector in the same coordinate
   // system. Below the reference size, scale the finished card as a unit.
   const referenceSize=55
@@ -318,6 +370,9 @@ function startFish(host,island){
   let inputStart=0,lastTyped=-Infinity,lastSignal=-Infinity,editsInRow=0
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   let top=demo?6:44,bottom=window.innerHeight,park=bottom
+  // Keep a transient wallet above the mobile composer, even in landscape.
+  // The settings sheet can still use the full keyboard-safe viewport.
+  const walletBottom=()=>touch&&park-top>=144?park:bottom
   let composer=null,resizeWatch,dockHeight=116
   const inputCard=()=>document.getElementById('root')?.querySelector('[data-composer-card],[data-composer-seat],[data-composer-input]')||null
   function viewport(){
@@ -338,6 +393,7 @@ function startFish(host,island){
     const edge=composer?.getBoundingClientRect().top
     park=edge>top+68?Math.min(edge-5,bottom-4):bottom-4
     container.style.setProperty('--xy-room',Math.max(60,bottom-top-10)+'px')
+    container.style.setProperty('--xy-wallet-room',Math.max(60,walletBottom()-top-10)+'px')
     const target=limit(Math.floor((park-top-8)/3),24,36)
     dockHeight=target*3+8
     container.style.setProperty('--xy-key',target+'px')
@@ -436,6 +492,7 @@ function startFish(host,island){
     $('staticD').setAttribute('aria-pressed',String(board))
     $('threeD').setAttribute('aria-pressed',String(using3D))
     $('staticD').disabled=$('twoD').disabled=$('threeD').disabled=switching
+    $('editQuick').disabled=$('customQuick').disabled=switching
     if(demo)document.querySelectorAll('[data-set-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.setView===pet.dataset.view)))
   }
   async function getModel(file){
@@ -481,7 +538,12 @@ function startFish(host,island){
       if(mode==='art')$('artTip').textContent='图片读取失败，请重试。'
       else if(mode!=='prefs')say([use3d?'3D 暂时不可用，请到设置选择原模型。':'静图读取失败，请重试。'],4000)
     }finally{
-      switching=false;reflect();tasks?.sync();if(mode==='prefs'||mode==='art')align(panel)
+      switching=false;reflect();tasks?.sync()
+      // A user can open the shortcuts while the previous view is still
+      // rendering. Rebuild them only once the new engine is actually ready.
+      if(mode==='quick')quick()
+      if(mode==='play')actions()
+      if(['prefs','art','quick','play'].includes(mode))align(panel)
       offerThought()
     }
   }
@@ -677,33 +739,69 @@ function startFish(host,island){
       fitPaper()
     }
     const factor=kind&&el===panel?cardScale():1
-    const pw=el===note&&noteSize?noteSize[0]:el.offsetWidth*factor
-    const ph=el===note&&noteSize?noteSize[1]:el.offsetHeight*factor
+    let pw=el===note&&noteSize?noteSize[0]:el.offsetWidth*factor
+    let ph=el===note&&noteSize?noteSize[1]:el.offsetHeight*factor
     const cx=x+w/2
     const sign=cx>innerWidth/2?1:-1
     if(el===note){
       noteSize=[pw,ph]
+      // Measure once in layout pixels. Both the connector and the portrait
+      // scale with the text; use the visible bounds for edge placement.
+      const chat=!note.classList.contains('imageOnly')
+      const percent=note.classList.contains('noticeText')?100:chatPercent()
+      let ratio=chat?Math.min(percent/100,(innerWidth-12)/Math.max(pw,1),
+        Math.max(1,bottom-top-12)/(ph+dotGap())):1
+      if(chat&&chatPreview&&mode==='prefs'){
+        const box=panel.getBoundingClientRect(),track=chatPreview.getBoundingClientRect()
+        const left=box.left>innerWidth-box.right,above=track.top-top>bottom-track.bottom
+        const sideRoom=(left?box.left:innerWidth-box.right)-18
+        const room=(above?track.top-top:bottom-track.bottom)-20
+        const side=sideRoom>=pw*ratio||sideRoom/pw>room/(ph+dotGap())
+        ratio=Math.min(ratio,Math.max(.05,side?sideRoom/pw:room/(ph+dotGap())))
+        const w=pw*ratio,h=ph*ratio
+        const l=side?(left?box.left-w-10:box.right+10):(innerWidth-w)/2
+        const t=side?track.top-h*.5:above?track.top-h-dotGap()*ratio-10:track.bottom+10
+        note.classList.remove('side','below','towardLeft')
+        note.style.setProperty('--say-scale',ratio)
+        note.style.setProperty('--tail','50%')
+        setXY(note,limit(l,6,innerWidth-w-6),limit(t,top,bottom-h-dotGap()*ratio))
+        return
+      }
       const edge=y+(board ? 0 : using3D ? life.state==='sit' ? .185 : .045 : .08)*h
-      let left=limit(cx-pw/2,6,innerWidth-pw-6),up=edge-ph-dotGap(),side=false,under=false
-      if(!panel.hidden&&panel.classList.contains('below')&&up>=top){
+      const end=park-6
+      const space=sign>0?x:innerWidth-x-w
+      const fit=chat&&panel.hidden&&fitChat(ratio,Math.max(pw,1),Math.max(ph,1),dotGap(),
+        edge-top,end-y-h,space-46,end-top)
+      if(fit)ratio=fit.scale
+      if(chat)note.style.setProperty('--say-scale',ratio)
+      pw*=ratio;ph*=ratio
+      const gap=dotGap()*ratio
+      let left=limit(cx-pw/2,6,innerWidth-pw-6),up=edge-ph-gap,side=false,under=false
+      if(fit){
+        if(fit.side){
+          side=true
+          left=sign>0?x-40-gap-pw:x+w+40+gap
+          up=y+(h-ph)*.36
+        }else if(fit.below){up=y+h+gap;under=true}
+      }else if(!panel.hidden&&panel.classList.contains('below')&&up>=top){
         // Above the head when the balance is displayed underneath.
       }else if(!panel.hidden&&!panel.classList.contains('side')){
         const c=sign>0?x-pw+2:x+w-2
         if(c>6&&c+pw<=innerWidth-6){left=c;up=y+h*.29;side=true}
         else if(panel.offsetHeight*(kind?cardScale():1)+ph+top+20<y){
           up=y-panel.offsetHeight*(kind?cardScale():1)-ph-36
-        }else if(y+h+ph+dotGap()+4<bottom){up=y+h+dotGap();under=true}
+        }else if(y+h+ph+gap+4<bottom){up=y+h+gap;under=true}
         else {up=y+.61*h;side=true}
       }
-      if(up<top){up=y+h+dotGap();under=true}
+      if(!fit&&up<top){up=y+h+gap;under=true}
       if(!panel.hidden&&panel.classList.contains('side')&&innerWidth<pw+w+26){
         up=top+6
       }
       el.classList.toggle('side',side)
       el.classList.toggle('below',under)
       el.classList.toggle('towardLeft',sign<0)
-      el.style.setProperty('--tail',limit(cx-left,17,pw-17)+'px')
-      setXY(el,left,limit(up,top,bottom-ph-6))
+      el.style.setProperty('--tail',limit((cx-left)/Math.max(.01,ratio),17,noteSize[0]-17)+'px')
+      setXY(el,left,limit(up,top,(fit?end:bottom-6)-ph))
       return
     }
     let l=cx-pw/2-sign*w*.16,t=crown-ph-12
@@ -721,13 +819,14 @@ function startFish(host,island){
       l=cx<innerWidth/2?x:x+w-pw
       t=y+h-ph
     }
-    const below=kind!=='board'&&t<top && bottom-(y+h)>=ph+24
+    const floor=kind?walletBottom():bottom
+    const below=kind!=='board'&&t<top && floor-(y+h)>=ph+24
     let side=kind!=='board'&&t<top&&!below
     if(side&&kind==='bubble'&&Math.max(x,innerWidth-x-w)<pw+16){
       // Preserve the actual zoom. In a narrow window prefer the larger
       // vertical gap and put the controls in front of the pet.
       side=false
-      t=crown-top>=bottom-y-h?top:bottom-ph-gap
+      t=crown-top>=floor-y-h?top:floor-ph-gap
     }
     if(below)t=y+h+(kind==='bubble'&&cfg.paper==='thought-frame'?Math.max(22,dotGap())*factor:10)
     if(side){
@@ -735,7 +834,7 @@ function startFish(host,island){
       t=y+(h-ph)*.5
     }
     if(kind){
-      baseLeft=limit(l,gap,innerWidth-pw-gap);baseTop=limit(t,top,bottom-ph-gap)
+      baseLeft=limit(l,gap,innerWidth-pw-gap);baseTop=limit(t,top,floor-ph-gap)
       // When parked at an edge, nest the pet inside the opening while the
       // frame is visible. Keep its saved parking position intact.
       nest(kind==='tide'&&!below&&!side&&!cfg.mini?Math.round(baseLeft+pw*.46-cx):0)
@@ -744,7 +843,7 @@ function startFish(host,island){
       t=baseTop+(preview?.y??cfg[kind+'Y'])
     }
     l=limit(l,gap,innerWidth-pw-gap)
-    t=limit(t,top,bottom-ph-gap)
+    t=limit(t,top,floor-ph-gap)
     if(mode==='prefs')prefsOrigin={left:l,upper:t}
     el.classList.toggle('boardLeft',kind==='board'&&cfg.flip&&(cfg.boardX?l+pw/2:cx)<innerWidth/2)
     el.classList.toggle('tailRight',kind==='bubble'&&cx>l+pw*.5)
@@ -803,7 +902,21 @@ function startFish(host,island){
     reflectTap()
     const horizontal=board&&!cfg.mini&&cfg.rail?(cfg.x<.5?0:1):cfg.x
     place(horizontal*(innerWidth-w),top+cfg.y*(park-top-h))
+    if(touch&&mode)revealEditor()
     tune();tasks?.sync()
+  }
+  // A soft keyboard can shrink the sheet without moving the web page.
+  // Scroll just this sheet, never the chat history behind it.
+  function revealEditor(){
+    const field=dom.activeElement
+    if(!field?.matches('input[type=number], input[type=text], textarea'))return
+    const sheet=field.closest('.sheet')
+    if(!sheet||sheet.hidden)return
+    const box=field.getBoundingClientRect(),frame=sheet.getBoundingClientRect()
+    const min=(sheet===$('prefs')?$('prefBar').getBoundingClientRect().bottom:frame.top)+6
+    const max=frame.bottom-8
+    if(box.bottom>max)sheet.scrollTop+=Math.ceil(box.bottom-max)
+    else if(box.top<min)sheet.scrollTop-=Math.ceil(min-box.top)
   }
   function close(){
     if(mode)wake()
@@ -821,7 +934,7 @@ function startFish(host,island){
     if(mode==='price')popupTimeout=setTimeout(close,25000)
   }
   const bags=new Map()
-  let noteSize=null,speech=0,patSpoke=-Infinity, nextChat=performance.now()+scriptLines.idleMs
+  let noteSize=null,chatPreview=null,speech=0,patSpoke=-Infinity, nextChat=performance.now()+scriptLines.idleMs
   const editor={cfg,save,back:()=>show('prefs'),close}
   const typeface=createTypeface({...editor,demo,change(family){
     $('sea').style.setProperty('--xy-family',family)
@@ -862,6 +975,7 @@ function startFish(host,island){
     if(disposed||(!text&&!pic))return
     wake()
     quiet()
+    note.classList.toggle('noticeText',!!text&&!thought)
     note.classList.toggle('imageOnly',!text&&!!pic)
     note.classList.toggle('thought',thought)
     const emote=$('emote')
@@ -907,6 +1021,8 @@ function startFish(host,island){
   }
   function quiet(){
     speech++
+    chatPreview=null
+    note.classList.remove('noticeText')
     clearTimeout(noteTimeout)
     if(note.classList.contains('thought')){
       note.classList.remove('thought')
@@ -930,7 +1046,7 @@ function startFish(host,island){
   }
   let emotion=0
   function say(text,ms=scriptLines.bubbleMs,manual=false){
-    if((!manual&&(!cfg.chatty||mode))||cfg.mini)return
+    if(!chatPercent()||(!manual&&(!cfg.chatty||mode))||cfg.mini)return
     if(Array.isArray(text))text=text[Math.floor(Math.random()*text.length)]
     const line=phrases.speech(text,manual)
     text=line.text
@@ -1023,8 +1139,7 @@ function startFish(host,island){
     $('lockRow').hidden=board
     $('keep').checked=cfg.keep
     $('lockInfo').textContent=board?'静图支持回弹。切换到 2D 或 3D 可保持动作。':life.held?'保持中 · '+titles[life.held]+'，再点一次取消。':cfg.keep?'点选后持续保持，短动作会间隔重播。':'开启后，对这里和快捷动作都生效。'
-    const common=['pat','happy','tilt','dance','poke','play','stretch','combo']
-    actButtons('tryActs',using3D?common.concat('walk','sit','glasses','loading','surprise','sweat','cry'):!board?common.concat('loading'):common)
+    actButtons('tryActs',actionSet(pet.dataset.view))
     category('lines')
   }
   $('keep').onchange=e=>{
@@ -1033,9 +1148,66 @@ function startFish(host,island){
     save();actions()
   }
   function quick(){
-    actButtons('favorites',['pat','happy','tilt','dance',...(using3D?['sit','walk']:board?['stretch','play']:['stretch','loading'])])
+    const view=pet.dataset.view
+    $('quickTitle').textContent='来玩吧'
+    $('quickEditor').hidden=true
+    $('quick').classList.remove('editing')
+    $('editQuick').hidden=$('shortcuts').hidden=false
+    $('favorites').setAttribute('aria-label','快捷动作栏')
+    actButtons('favorites',quickList(view,cfg.quickSlots))
+    $('pin').hidden=board
     $('pin').textContent=life.held?'取消保持 · '+titles[life.held]:cfg.autowalk?'暂停自主活动':'恢复自主活动'
   }
+  function editQuick(fromPrefs=false){
+    if(switching)return
+    if(fromPrefs)show('quick')
+    const view=pet.dataset.view
+    const choices=actionSet(view)
+    let slots=quickList(view,cfg.quickSlots),active=0
+    $('quickTitle').textContent=({static:'静图','2d':'2D','3d':'3D'})[view]+' 快捷动作'
+    $('quickEditor').hidden=false
+    $('quick').classList.add('editing')
+    $('editQuick').hidden=$('shortcuts').hidden=true
+    $('favorites').setAttribute('aria-label','选择要更换的位置')
+    function option(fn){
+      const b=document.createElement('button')
+      b.className='action';b.onclick=fn
+      return b
+    }
+    const keys=slots.map((_,i)=>option(()=>{active=i;paint()}))
+    const list=choices.map(act=>{
+      const b=option(()=>{assignQuick(slots,active,act);paint()})
+      b.textContent=titles[act];b.dataset.act=act
+      return b
+    })
+    function paint(){
+      keys.forEach((b,i)=>{
+        b.textContent=titles[slots[i]]
+        b.dataset.act=slots[i]
+        b.setAttribute('aria-label','位置 '+(i+1)+'，'+b.textContent)
+        b.setAttribute('aria-pressed',String(i===active))
+      })
+      list.forEach((b,i)=>{
+        const n=slots.indexOf(choices[i])
+        b.setAttribute('aria-pressed',String(n===active))
+        b.title=n<0?'放到第 '+(active+1)+' 格':n===active?'当前动作':'与第 '+(n+1)+' 格交换'
+      })
+      $('quickHint').textContent='选上方位置，再点下方动作。已在栏内的动作会交换位置。'
+    }
+    $('favorites').replaceChildren(...keys)
+    $('quickChoices').replaceChildren(...list)
+    $('resetQuick').onclick=()=>{slots=quickList(view);active=0;paint()}
+    const back=()=>{show(fromPrefs?'prefs':'quick');$(fromPrefs?'customQuick':'editQuick').focus({preventScroll:true})}
+    $('cancelQuick').onclick=back
+    $('finishQuick').onclick=()=>{
+      cfg.quickSlots={...cfg.quickSlots,[view]:slots}
+      save();back()
+    }
+    paint();$('quick').scrollTop=0;align(panel)
+    keys[0].focus({preventScroll:true})
+  }
+  $('editQuick').onclick=()=>editQuick()
+  $('customQuick').onclick=()=>editQuick(true)
   const mapping=[['single','单击'],['double','双击'],['hold','长按'],['right','右键'],['rub','来回抚摸']]
   function reflectTap(){
     const single=singleAction(),direct=single==='balance'
@@ -1287,13 +1459,22 @@ function startFish(host,island){
     wake()
     endSizePreview()
     quiet()
+    if(id==='play'){
+      $('toPrefs').dataset.back=mode==='quick'?'quick':'prefs'
+      $('toPrefs').setAttribute('aria-label',mode==='quick'?'返回快捷动作':'返回设置')
+    }
+    const resetPrefs=id==='prefs'&&!mode
     if(mode!==id)prefsOrigin=null
     if(id!=='think')nest(0)
     if(life.state==='walk')life.rest(2.2)
-    for(const k of ['think','price','prefs','play','quick','bind','sound','art','position','phrases','typeface','faces'])$(k).hidden=k!==id
+    for(const k of ['think','price','prefs','play','quick','bind','sound','art','position','phrases','typeface','faces','upgrade'])$(k).hidden=k!==id
     mode=id;panel.hidden=false;panel.classList.toggle('silhouette',id==='think')
     pet.classList.toggle('signOpen',id==='think'&&frameKind()==='board')
     if(id==='position')offsetControls()
+    if(id==='prefs'){
+      if(resetPrefs){navTarget=null;$('prefs').scrollTop=0}
+      markPrefs()
+    }
     if(id==='phrases')phrases.refresh()
     if(id==='typeface')typeface.refresh()
     if(id==='quick')quick()
@@ -1458,11 +1639,45 @@ function startFish(host,island){
     cfg.autowalk=!cfg.autowalk
     $('autowalk').checked=cfg.autowalk;life.reset();save();close()
   }
+  // The index only scrolls the settings sheet, never the underlying chat.
+  const navButtons=Array.from($('prefNav').children)
+  const sections=navButtons.map(b=>$(b.getAttribute('aria-controls')))
+  let navTarget=null
+  function markPrefs(){
+    if(mode!=='prefs')return
+    const sheet=$('prefs'),edge=sheet.scrollTop+$('prefBar').offsetHeight+20
+    let current=0
+    sections.forEach((s,i)=>{if(s.offsetTop<=edge)current=i})
+    if(sheet.scrollTop>0&&sheet.scrollHeight-sheet.clientHeight-sheet.scrollTop<2)current=sections.length-1
+    if(navTarget&&Math.abs(navTarget.at-sheet.scrollTop)<1)current=navTarget.index
+    else navTarget=null
+    const editor=dom.activeElement
+    if(editor?.matches('input[type=number], input[type=text]')&&sheet.contains(editor)){
+      const rect=editor.getBoundingClientRect(),group=sections.indexOf(editor.closest('.prefGroup'))
+      if(group>=0&&rect.top>=$('prefBar').getBoundingClientRect().bottom&&rect.bottom<=sheet.getBoundingClientRect().bottom)current=group
+    }
+    navButtons.forEach((b,i)=>{
+      if(i===current)b.setAttribute('aria-current','location')
+      else b.removeAttribute('aria-current')
+    })
+  }
+  navButtons.forEach((button,i)=>button.onclick=()=>{
+    quiet();endSizePreview()
+    const sheet=$('prefs')
+    sheet.scrollTop=i?sections[i].offsetTop-$('prefBar').offsetHeight:0
+    navTarget={index:i,at:sheet.scrollTop}
+    markPrefs()
+  })
+  $('prefs').onscroll=()=>{
+    if(chatPreview)quiet()
+    if(!sizer.hidden)endSizePreview()
+    markPrefs()
+  }
   $('rate').onclick=e=>{e.stopPropagation();show('price')}
   $('think').onclick=e=>{if(!skipClick&&!e.target.closest('button,a'))data?.ok?close():refresh(true)}
   $('back').onclick=()=>show('think')
   $('playroom').onclick=()=>show('play')
-  $('toPrefs').onclick=()=>show('prefs')
+  $('toPrefs').onclick=()=>show($('toPrefs').dataset.back||'prefs')
   for(const b of $('tabs').children)b.onclick=()=>category(b.dataset.cat)
   dom.querySelectorAll('.close').forEach(b=>b.onclick=close)
   bindBalanceClose($('think').querySelector('.close'))
@@ -1534,7 +1749,7 @@ function startFish(host,island){
     let left=limit(a.ox+dx,gap,edge)
     if(a.kind==='board'&&cfg.snap)left=left<12?0:edge-left<12?edge:left
     a.offset={x:Math.round(left-baseLeft),
-      y:Math.round(limit(a.oy+dy,top,bottom-panel.offsetHeight*cardScale()-gap)-baseTop)}
+      y:Math.round(limit(a.oy+dy,top,walletBottom()-panel.offsetHeight*cardScale()-gap)-baseTop)}
     align(panel)
   }
   $('think').onpointercancel=$('think').onlostpointercapture=$('think').onpointerup=e=>{
@@ -1561,6 +1776,7 @@ function startFish(host,island){
   // account labels and CSS rules. The preview never moves the settings panel.
   function sizePreview(slider,stroke=false){
     if(!['position','prefs'].includes(mode))return
+    if(chatPreview||note.classList.contains('thought'))quiet()
     if(!stroke&&!cfg.cardSize){endSizePreview();return}
     const frame=$('think'),preview=stroke?'stroke':'size'
     const changed=sizer.hidden||sizer.dataset.preview!==preview
@@ -1652,6 +1868,50 @@ function startFish(host,island){
       sizeTimer=setTimeout(endSizePreview,1800)
     }
   }
+  function chatControls(){
+    const value=chatPercent()
+    $('syncChat').checked=cfg.syncChat
+    $('chatSize').value=value
+    $('chatZoom').textContent=value+'%'
+    $('chatSize').setAttribute('aria-valuetext',value?value+'%':'0%，隐藏对话气泡')
+    $('testChat').textContent=value?'预览对话':'恢复对话'
+    if(!note.hidden&&!note.classList.contains('imageOnly')){
+      if(!value&&!note.classList.contains('noticeText'))quiet()
+      else align(note)
+    }
+  }
+  function previewChat(anchor){
+    endSizePreview()
+    if(!chatPercent())return quiet()
+    if(!chatPreview){
+      quiet()
+      note.classList.remove('imageOnly')
+      const emote=$('emote')
+      emote.hidden=!cfg.stickers
+      emote.alt=''
+      if(needParent)emote.parentElement.classList.toggle('withArt',cfg.stickers)
+      if(cfg.stickers)emote.src=layers.nod
+      $('measure').textContent=$('spoken').textContent='有什么问题？我刚好在待机。'
+      noteSize=null;note.hidden=false
+    }
+    chatPreview=anchor;align(note)
+    clearTimeout(noteTimeout);noteTimeout=setTimeout(quiet,2200)
+  }
+  function resizeChat(value){
+    if(cfg.syncChat)resizeBalance(value)
+    else{cfg.chatSize=value;chatControls()}
+  }
+  $('chatSize').oninput=e=>{resizeChat(e.target.valueAsNumber);previewChat(e.target)}
+  $('chatSize').onchange=save
+  $('syncChat').onchange=e=>{
+    if(!e.target.checked)cfg.chatSize=cfg.cardSize
+    cfg.syncChat=e.target.checked
+    chatControls();save();previewChat(e.target)
+  }
+  $('testChat').onclick=()=>{
+    if(!chatPercent()){resizeChat(cfg.syncChat?82:100);save()}
+    previewChat($('testChat'))
+  }
   function resizeBalance(value){
     cfg.cardSize=limit(Math.round(value),0,160)
     const size=Math.max(referenceSize,cfg.cardSize)
@@ -1664,6 +1924,7 @@ function startFish(host,island){
       slider.setAttribute('aria-valuetext',hidden?'0%，余额框已隐藏':percent)
     }
     $('scaleOut').textContent=$('cardZoom').textContent=percent
+    chatControls()
     $('viewWallet').textContent=hidden?'恢复 82%':'查看余额'
     $('peek').textContent=hidden?'恢复 82%':'查看效果'
     $('wallet').title=hidden?'余额框已隐藏，点此调整大小':'查看余额和今日用量'
@@ -1715,6 +1976,7 @@ function startFish(host,island){
   }
   sizeThought(cfg.thoughtSize)
   $('thoughtSize').oninput=e=>{
+    endSizePreview()
     sizeThought(e.target.valueAsNumber)
     if(!note.classList.contains('thought'))pop('',layers['ponder-face'],true)
     else alignThought()
@@ -1749,6 +2011,7 @@ function startFish(host,island){
     tick()
     if(Date.now()-lastCheck>=(data?.ok?60000:17000))refresh(!data?.ok)
     if(!fetching&&data)considerWarning()
+    updates.tick()
     if(cfg.immersion&&!cfg.mini&&!thinking&&!mode&&!pos&&!switching&&note.hidden&&!life.held){
       if(!immersed&&performance.now()-awake>=60000&&!pet.classList.contains('over')){
         life.rest(2,true)
@@ -1765,6 +2028,9 @@ function startFish(host,island){
     }
   }
   const lifetime=new AbortController(),signal=lifetime.signal
+  const updates=updatePanel({$,cfg,signal,show,close,save,
+    mode:()=>mode,align:()=>align(panel),busy:()=>thinking||taskRunning||switching||!!pos||!!dragCard,
+    mayShow:()=>!mode&&!cfg.mini&&!immersed&&note.hidden&&!container.hidden&&!!data&&!fetching})
   const on=(el,name,fn,capture=false)=>el.addEventListener(name,fn,{signal,capture,passive:true})
   on(window,'resize',layout)
   if(touch){
@@ -1780,7 +2046,7 @@ function startFish(host,island){
   if(island){
     // The isolated WebView has no reliable view of the native conversation.
     // Leave all web settings intact but don't watch the invisible web session.
-    for(const id of ['pickThinking','thinkStickerRow','thoughtScale','thoughtHelp','matchOptions'])
+    for(const id of ['pickThinking','thinkStickerRow','thoughtScale','thoughtHelp','thoughtHeading','matchOptions'])
       $(id).hidden=true
     for(const id of ['styleThink','thinkPet'])$(id).parentElement.hidden=true
     $('symbolPrefs').querySelector('.caption').textContent='被提起时冒汗，余额偏低时冒出感叹号。'
@@ -1830,14 +2096,16 @@ function startFish(host,island){
   fish.ready.then(()=>{
     if(disposed)return
     host.append(container)
+    layout()
     if(island)registerPetTouches(host,dom,signal)
-    layout();life.connect(fish,using3D);refresh();interval=setInterval(watch,1000)
+    life.connect(fish,using3D);refresh();interval=setInterval(watch,1000)
     if(!island)tasks=taskCompanion({root:dom,options:cfg,layers,model:getModel,getPet:()=>({fish,using3D,switching}),lines:scriptLines,picture:taskImage,font:()=>typeface.family,initialPose,
       phrase:n=>phrases.thinking(n),completion:kind=>{phrases.finish();answerFace(kind)},
       wantReaction:()=>!!(cfg.symbols&&cfg.replyMood&&using3D&&!cfg.mini&&!document.hidden&&!container.hidden&&!switching),
       failure:answerFace,
       onRunning(v,rowBounds){
         taskRunning=v
+        if(v)updates.yieldToTask()
         pendingThought=v
         if(v)offerThought(rowBounds)
         else if(note.classList.contains('thought'))quiet()

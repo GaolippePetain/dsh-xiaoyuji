@@ -102,5 +102,7 @@ function registerPetTouches(seat,dom,signal){
     clearTimeout(timer)
     areas.forEach(el=>el.remove())
   },{once:true})
-  schedule()
+  // The native scanner may sample the overlay before the first animation
+  // frame. The initial layout is ready, so expose its touch regions now.
+  paint()
 }

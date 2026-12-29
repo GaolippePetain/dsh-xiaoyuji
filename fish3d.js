@@ -70,9 +70,27 @@ function rotateAt(m,p,a){
   m[15]=1
 }
 function makePose(rig,pieces){
-  const palette=new Float32Array(rig.length*16),temp=new Float32Array(16)
+  const palette=new Float32Array((rig.length+2)*16),temp=new Float32Array(16)
   const fins=pieces.filter(piece=>piece.mat===3||piece.mat===4)
   const blocks=rig.map((j,i)=>palette.subarray(i*16,i*16+16))
+  // The ! and spinner can extend above the frame at the pet's normal size.
+  // Give each symbol its own transform. Clone the joint stream so a later
+  // viewer can reuse the same VRM bytes without inheriting these bindings.
+  const head=blocks[rig.findIndex(j=>j.n===14)]
+  const mark=palette.subarray(-32,-16),spinner=palette.subarray(-16)
+  for(const p of pieces){
+    if(p.meshIndex!==1)continue
+    const ring=p.mat===9
+    const target=p.morphs.find(m=>m.i===(ring?4:8))
+    if(!target)continue
+    // The extra neutral plane in the spinner mesh belongs to another
+    // morph. Do not expand it across the floor during simultaneous tears.
+    if(ring)p.morphs=[target]
+    p.joints=p.joints.slice()
+    for(let i=0,j=0;i<target.dp.length;i+=3,j+=4){
+      if(target.dp[i]||target.dp[i+1]||target.dp[i+2])p.joints[j]=rig.length+(ring?1:0)
+    }
+  }
   const channels=Array.from({length:42},()=>new Float32Array(6))
   const weights=[new Float32Array(22),new Float32Array(9)]
   return {channels,weights,palette,solve(){
@@ -98,11 +116,27 @@ function makePose(rig,pieces){
         left=min(left,X);right=max(right,X);bottom=min(bottom,Y);top=max(top,Y)
       }
     }
-    this.zoom=min(this.zoom,1.835/(right-left),2.30/(top-bottom))
-    const side=.921/this.zoom
+    const side=.921
     const sx=max(0,-side-left)-max(0,right-side)
-    const sy=max(0,-.018/this.zoom-bottom)-max(0,top-2.31/this.zoom)
+    const sy=max(0,-.018-bottom)-max(0,top-2.31)
     if(sx||sy)for(const b of blocks){b[12]+=sx;b[13]+=sy}
+    if(weights[1][8]){
+      // Follow the crown, with a slight outward tilt. Keep the symbol
+      // legible in profile and above the hair when the head turns.
+      const x=bound(head[4]*1.96+head[12]+.67,.39,.785)
+      const y=min(2.05,head[5]*2.06+head[13]-.061*(head[6]*2.06+head[14]))
+      const angle=-.18+head[1]*.4,c=cos(angle),s=sin(angle)
+      mark.set([c,s,0,0,-s,c,0,0,0,0,1,0,x+s*2.445,y-c*2.445+.061*.8,.8,1])
+    }else mark.set(head)
+    if(weights[1][4]){
+      // The v0.3 ring has a radius of .292 in the head's XY plane.
+      // Limit its projected centre during a stretch or an upward glance.
+      spinner.set(head)
+      const x=head[4]*1.943+head[8]*.547+head[12]
+      const y=head[5]*1.943+head[9]*.547+head[13]-.061*(head[6]*1.943+head[10]*.547+head[14])
+      spinner[12]+=bound(x,-.64,.64)-x
+      spinner[13]+=min(0,2.02-y)
+    }
   }}
 }
 function vertexMorph(p,weights){
@@ -135,8 +169,8 @@ function graphics(canvas,model,bitmap){
   layout(location=2) in vec2 uv;
   layout(location=3) in vec4 joint;
   layout(location=4) in vec4 weight;
-  uniform mat4 bone[39];
-  uniform vec3 view;
+  uniform mat4 bone[41];
+  uniform vec2 view;
   uniform float edge;
   uniform int material;
   out vec2 texcoord;
@@ -154,7 +188,7 @@ function graphics(canvas,model,bitmap){
     n=normalize(mat3(skin)*normal);
     world=(skin*vec4(pos,1.0)).xyz;
     vec3 p=world+n*edge;
-    gl_Position=vec4(p.x*view.x*view.z,((p.y-p.z*.061)*view.z-1.145)*view.y,-(p.z+p.y*.061)*.31 + edge*.42,1.0);
+    gl_Position=vec4(p.x*view.x,(p.y-p.z*.061-1.145)*view.y,-(p.z+p.y*.061)*.31 + edge*.42,1.0);
     texcoord=uv;
   }`
   const fs=`#version 300 es
@@ -245,7 +279,7 @@ function graphics(canvas,model,bitmap){
   function render(pose,t){
     gl.viewport(0,0,canvas.width,canvas.height)
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
-    gl.uniform3f(view,canvas.height/canvas.width/1.195,1/1.195,pose.zoom)
+    gl.uniform2f(view,canvas.height/canvas.width/1.195,1/1.195)
     gl.uniformMatrix4fv(bones,false,pose.palette)
     gl.uniform1f(shade,pose.shadow)
     gl.uniform1f(turn,-t*4.5)
@@ -295,7 +329,7 @@ function software(canvas,model,bitmap){
   function project(p,pose,t){
     const b=pose.palette,q=p.screen,uv=p.uv
     const xyz=p.dp,n=p.dn,rot=-t*4.5,C=cos(rot),S=sin(rot)
-    const scale=pose.zoom*H/2.39
+    const scale=H/2.39
     const shade=(p.mat===0?.3:p.mat===3||p.mat===4||p.mat===5||p.mat===6||p.mat===7?1:0)
     for(let i=0,j=0,k=0;i<xyz.length;i+=3,j+=4,k+=6){
       const x=xyz[i],y=xyz[i+1],z=xyz[i+2],nx=n[i],ny=n[i+1],nz=n[i+2]
@@ -646,9 +680,6 @@ function createFish3D(canvas,buffer,{mini=false,frameRate,touch=false,fast=true}
     const k=({glasses:5,cry:6,sweat:7,loading:4,surprise:8})[effect]
     if(effect==='dazed')f[21]=1
     if(k&&(recent||effect!=='loading')&&(symbols||preview||effect===retained||k===5||k===6))e[k]=1
-    // The surprise symbol is an authored 3D mesh above the hair. Frame it without altering the model.
-    const focus=bound(.04*carry+.078*dance+.025*hello+.03*combo+.04*sleep+.024*(abs(lx)+abs(ly)))
-    pose.zoom=min(1-spring('focus',focus,18,.87),1-.19*e[8])
     pose.solve()
     engine.render(pose,age)
     // The default WebGL drawing buffer is discarded after presentation.

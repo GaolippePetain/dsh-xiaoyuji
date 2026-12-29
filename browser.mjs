@@ -14,13 +14,14 @@ export function browserCode(demo=false) {
   const recordings=Object.fromEntries(['squeeze','finish'].map(id=>[id,'data:audio/mpeg;base64,'+get('assets/'+id+'.mp3').toString('base64')]))
   return [
     "(()=>{'use strict';",
+    'const buildVersion='+JSON.stringify(JSON.parse(get('package.json')).version)+';',
     'const inlineStyles='+JSON.stringify(get('inline.css').toString())+';',
     'const demo='+Boolean(demo)+', layers='+JSON.stringify(layers)+', styles='+JSON.stringify(['widget.css','phrases.css','balloons.css','sounds.css'].map(f=>get(f).toString()).join('\n'))+';',
     'const scriptLines='+JSON.stringify(JSON.parse(get('dialogue.json').toString())).replaceAll('<','\\u003c')+';',
     'const viewer={},recordings='+JSON.stringify(recordings)+';',
     get('frame-rate.js').toString(),
     get('fish3d.js').toString().replace('window.XiaoYu3D=createFish3D','viewer.create=createFish3D'),
-    ...['rates.js','fish.js','routine.js','reminders.js','sounds.js','task-state.js','companions.js','model.js','typeface.js','phrases.js','wallet.js','mobile.js','widget.js'].map(f=>get(f).toString()),
+    ...['rates.js','fish.js','routine.js','reminders.js','sounds.js','task-state.js','companions.js','model.js','typeface.js','phrases.js','wallet.js','mobile.js','update-ui.js','widget.js'].map(f=>get(f).toString()),
     '})();'
   ].join('\n')
 }

@@ -1,5 +1,7 @@
 import {homedir} from 'node:os'
-import {join} from 'node:path'
+import {join,dirname} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {createUpdater} from './updates.mjs'
 import {readFile,open} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 import {browserCode,gallery} from './browser.mjs'
@@ -55,9 +57,9 @@ export function createReader(ctx, storage=dir, query=queryBalance) {
   }
 }
 
-function allowed(req) {
+function allowed(req,method='GET') {
   const h=req.headers || {}
-  if (req.method!=='GET' || h['sec-fetch-site']==='cross-site') return false
+  if (req.method!==method || h['sec-fetch-site']==='cross-site') return false
   if (!/^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i.test(h.host||'')) return false
   return !h.origin || ['dsh-app://app','http://'+h.host,'https://'+h.host].includes(h.origin)
 }
@@ -112,6 +114,20 @@ export default {
         if(!gallery.includes(id))throw Error('Unknown illustration')
         return readFile(new URL('assets/'+id+'.png',import.meta.url))
       })
+      const updater=createUpdater({manager:()=>ctx.get?.('pluginManager'),root:dirname(dir),here:dirname(fileURLToPath(import.meta.url))})
+      handlers.push(server.register({kind:'exact',path:'/dsh-xiaoyu/update',auth:'required',async handler(req,res,peer){
+        try{
+          const post=req.method==='POST'
+          if(peer?.signal?.aborted!==false||peer?.principal?.kind!=='owner'||
+             !['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket?.remoteAddress)||
+             !allowed(req,post?'POST':'GET')||(post&&!req.headers.origin))return respond(res,403)
+          const params=new URL(req.url,'http://localhost').searchParams
+          const result=post
+            ?await updater.install(params.get('version'),req.headers['x-xiaoyu-update'])
+            :await updater.check(params.get('manual')==='1')
+          respond(res,200,JSON.stringify(result),'application/json')
+        }catch{respond(res,500)}
+      }}))
       if (typeof server.tapIndex==='function') handlers.push(server.tapIndex(html=>{
         if (html.includes(entry)) return html
         const tag='<script defer src="'+entry+'"></script>'
