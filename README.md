@@ -30,11 +30,45 @@
 
 ## 安装口令
 
-[查看最新版安装口令与下载地址](https://github.com/GaolippePetain/dsh-xiaoyuji#安装口令)
+**电脑端免 Git 安装**　打开 DeepSeek Harness 的 **插件 → 添加插件**，把下面一整行粘进去，点 **安装 → 立即启用**。请保留 # 和后面的完整提交号。这样能跳过 Git 查询，直接下载 6.16.2，仍需能连接 GitHub。
+
+```text
+github:GaolippePetain/dsh-xiaoyuji#6c81eea2d7153aaa5f76710ecd6bd4fb03331b84
+```
+
+**连不上 GitHub？** 可以请朋友把上面的 `.tgz` 发给你。把文件保存在固定位置，在同一个输入框粘贴它在这台电脑上的完整路径，去掉首尾引号。看到 `ERR_PNPM_GIT_RESOLVE_FAILED` 时也可以用这个办法。
+
+<details>
+<summary><b>其他方式 · 让 Harness 助手安装，或使用 Git 短口令</b></summary>
+
+把下面这段发到桌面端对话框。助手需要联网和插件管理权限。
+
+```text
+请在当前 DeepSeek Harness 桌面配置中安装并启用小鱼机 6.16.2。
+用 plugin_manager 的 list_bundles 检查是否已有 dsh-xiaoyuji 或旧版 dsh-xiaoyu。
+如已安装，报告版本和启用状态，不覆盖、不重复安装。
+如未安装，用 install_bundle，设置 enabled 为 true，target 使用下一行的完整地址。
+github:GaolippePetain/dsh-xiaoyuji#6c81eea2d7153aaa5f76710ecd6bd4fb03331b84
+保留其他插件和配置，不批准额外构建脚本。完成后核对版本、启用状态和是否需重启。
+```
+
+电脑有 Git 也可以在「添加插件」使用短口令 `github:GaolippePetain/dsh-xiaoyuji`，跟随仓库主分支。已安装的用户请看[升级说明](#升级说明)。
+
+</details>
 
 ## 安卓安装
 
-[查看 DSH Go 本机安装步骤](https://github.com/GaolippePetain/dsh-xiaoyuji#安卓安装)
+**用对话安装**　连接 DSH Go 的 **Android 本机引擎**，在可用插件管理工具的模式下发送下面这句话，按提示确认。安装后还需手动开启第 3 步的「聊天页浮层」。
+
+```text
+请在安卓本机用 plugin_manager 安装并启用小鱼机，若已安装先告诉我版本。安装包 https://raw.githubusercontent.com/GaolippePetain/dsh-xiaoyuji/v6.16.2/downloads/dsh-xiaoyuji-6.16.2.tgz
+```
+
+**从文件安装**　如果助手无法下载或没有插件管理权限，可以手动导入。
+
+1. [下载同一个 .tgz](https://raw.githubusercontent.com/GaolippePetain/dsh-xiaoyuji/v6.16.2/downloads/dsh-xiaoyuji-6.16.2.tgz)，在 DSH Go 连接 **Android 本机引擎**。
+2. 在 **设置 → 插件 → 已安装 → 从本地导入** 选择该文件，确认包名 `dsh-xiaoyuji` 后安装并启用。若提示重启，请等任务结束后重启引擎。
+3. 打开 **小鱼机 → App 内界面 → 聊天页浮层**，再回到聊天页。轻点查余额，按住拖动，点 **✦** 做动作，点 **···** 换形态。
 
 **余额气泡离小鱼机太远？** 点 **··· → 外观 → 样式与位置 → 位置复原**，会保留当前大小。手机上需长按余额框约 0.25 秒再拖动。6.15.3 扩大了 × 的触控区域，修复了快速上划后第一次点关闭偶尔没反应的问题。
 
