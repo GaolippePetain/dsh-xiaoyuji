@@ -15,7 +15,6 @@
 #think[data-shape=bubble]{
   --ink:#172e54;--label:#4a5b77;--valley:#007062;--peak:#914712;--accent:#204fbe;--warn:#b04718;
   --zoom:1;--margin:7.6cqw;--above:6.2cqw;--under:6cqw;--text:6.35cqw;--large:18.5cqw;
-  --cross-x:4cqw;--cross-y:4cqw;--cross-size:10.8cqw;
   width:min(calc(var(--bubble)*var(--zoom)),calc(100vw - 14px),calc(100vh - 68px));
   pointer-events:auto;aspect-ratio:auto;font-variant-numeric:tabular-nums
 }
@@ -24,14 +23,12 @@
 #think[data-paper=clear]>.balloon::before,#think[data-paper=clear]>.balloon::after{content:"";position:absolute;background:white}
 #think[data-paper=clear]>.balloon::before{inset:0;mask:var(--art-clear) center top / 100% 133.33333% no-repeat}
 #think[data-paper=clear]>.balloon::after{width:50%;height:5.9cqw;left:var(--tail);translate:-50% 0;top:calc(100% - .8px);mask:var(--art-clear) center bottom / 100% 400% no-repeat}
-#panel.below #think[data-paper=clear]>.balloon::after{bottom:calc(100% - .8px);top:auto;transform:scaleY(-1)}
-#panel.side #think[data-paper=clear]>.balloon::after{display:none}
-#panel.tailRight #think:not([data-paper=clear],[data-paper=thought-frame])>.balloon{scale:-1 1}
-#panel.below #think:not([data-paper=clear],[data-paper=thought-frame])>.balloon{transform:scaleY(-1)}
-#panel.below #think[data-shape=bubble]:not([data-paper=thought-frame]) #reading{padding-block:var(--under) var(--above)}
+:is(#panel,#sizer).below #think[data-paper=clear]>.balloon::after{bottom:calc(100% - .8px);top:auto;transform:scaleY(-1)}
+:is(#panel,#sizer).side #think[data-paper=clear]>.balloon::after{display:none}
+:is(#panel,#sizer).tailRight #think:not([data-paper=clear],[data-paper=thought-frame])>.balloon{scale:-1 1}
+:is(#panel,#sizer).below #think:not([data-paper=clear],[data-paper=thought-frame])>.balloon{transform:scaleY(-1)}
+:is(#panel,#sizer).below #think[data-shape=bubble]:not([data-paper=thought-frame]) #reading{padding-block:var(--under) var(--above)}
 #think[data-shape=bubble] .outline{display:none}
-#think[data-shape=bubble] .close{right:var(--cross-x);top:var(--cross-y);width:var(--cross-size);height:var(--cross-size);font-size:calc(var(--cross-size)*.79);color:var(--label);font-weight:400;background:transparent}
-#think[data-shape=bubble] .close:is(:hover,:focus-visible){background:#829abd33;color:var(--ink)}
 #think[data-shape=bubble] #reading{position:relative;inset:auto;align-items:stretch;gap:1.7cqw;width:100%;padding:var(--above) var(--margin) var(--under);font-size:var(--text);color:var(--ink)}
 #think[data-shape=bubble] #sum .flat{color:var(--label);font-weight:600;gap:.5cqw}
 #think[data-shape=bubble].short #sum .flat>span{color:var(--warn)}
@@ -47,7 +44,7 @@
 #think[data-shape=bubble] #low button{color:var(--label)}
 #think[data-shape=bubble] #low a{color:var(--accent);font-weight:700}
 /* The original hand-inked oval. Leave the corners empty so the lower
-   actions and the close button sit well within the white centre. */
+   actions sit well within the white centre. */
 #papers [data-paper=thought-frame]>.balloon{background:var(--art-thought-frame) center/100% 100% no-repeat}
 #papers [data-paper=thought-frame]>.balloon{background-size:contain}
 /* Use the author's alpha twice. The inner copy leaves just a fine rim,
@@ -97,7 +94,7 @@
    most room. Each successive row follows the narrowing lower arc. */
 #think[data-paper=thought-frame]{
   --zoom:1.25;--margin:9.8cqw;--above:6.6cqw;--under:7.95cqw;--text:5.45cqw;--large:19cqw;
-  --ink:#202d4b;--label:#4d5d7a;--warn:#ad411e;--cross-x:16.2cqw;--cross-y:8cqw;--cross-size:7cqw
+  --ink:#202d4b;--label:#4d5d7a;--warn:#ad411e;
 }
 #think[data-paper=thought-frame] #reading{gap:.64cqw;align-items:center}
 #think[data-paper=thought-frame] #sum{padding-bottom:1.3cqw;margin-bottom:.45cqw}
@@ -138,9 +135,9 @@
   content:"";position:absolute;inset:var(--line-width,3px);
   background:white;mask:var(--art-dot) center/100% 100% no-repeat
 }
-#panel.below #think[data-paper=thought-frame]>.balloon>.dot,
+:is(#panel,#sizer).below #think[data-paper=thought-frame]>.balloon>.dot,
 #note:is(.thought,:not(.imageOnly)).below .puff>.dot{top:auto;bottom:calc(100% + 2px)}
-#panel.side #think[data-paper=thought-frame]>.balloon>.dot{display:none}
+:is(#panel,#sizer).side #think[data-paper=thought-frame]>.balloon>.dot{display:none}
 #note:is(.thought,:not(.imageOnly)).side .puff>.dot{inset:54% auto auto calc(100% + 2px);transform:translateY(-50%)}
 #note:is(.thought,:not(.imageOnly)).side.towardLeft .puff>.dot{left:auto;right:calc(100% + 2px)}
 #sizer:has(#think[data-paper=thought-frame])::after{top:calc(100% + var(--dot-size) + 7px)}
@@ -154,25 +151,22 @@
 #think[data-paper=night]{
   --zoom:1.19;--margin:18cqw;--above:11.6cqw;--under:17cqw;--text:5.15cqw;--large:14.9cqw;
   --ink:#fff;--label:#cfdefb;--valley:#7fe3d8;--peak:#ffc692;--accent:#a7d9ff;--warn:#ffca96;
-  --cross-x:19cqw;--cross-y:12.6cqw;--cross-size:8.5cqw
 }
 #think[data-paper=ink]{
   --zoom:1.32;--margin:19cqw;--above:14.6cqw;--under:23cqw;--text:4.95cqw;--large:13.3cqw;
-  --cross-x:16.7cqw;--cross-y:13.7cqw;--cross-size:8.2cqw
 }
 #think[data-paper=cloud]{
   --zoom:1.43;--margin:22cqw;--above:12.5cqw;--under:29cqw;--text:4.6cqw;--large:12.8cqw;
-  --cross-x:23cqw;--cross-y:13.3cqw;--cross-size:8cqw;
   --ink:#42324a;--label:#685565;--accent:#703c92
 }
-#panel.below #think:is([data-paper=night],[data-paper=ink],[data-paper=cloud]) .close{top:var(--under)}
 #think:is([data-paper=night],[data-paper=ink],[data-paper=cloud]) #low{justify-content:center;gap:5.2cqw;font-size:calc(var(--text)*.94)}
 #think:is([data-paper=night],[data-paper=ink],[data-paper=cloud]) #sum .flat{gap:0}
 #think:is([data-paper=night],[data-paper=ink],[data-paper=cloud]) #reading{gap:1.1cqw}
 
-#faceSettings{display:flex;align-items:center;justify-content:space-between;width:100%;padding:4px 10px;min-height:38px}
-#faceSettings span{display:flex;gap:5px;margin-left:auto;margin-right:10px}
-#faceSettings img{height:30px;width:33px;object-fit:contain}
+#faceSettings,#rateFaceSettings{display:flex;align-items:center;justify-content:space-between;width:100%;padding:4px 10px;min-height:38px}
+#faceSettings span,#rateFaceSettings span{display:flex;gap:5px;margin-left:auto;margin-right:10px}
+#faceSettings img,#rateFaceSettings img{height:30px;width:33px;object-fit:contain}
+#rateFaceSettings{background:#fff;margin:2px 0 6px;font-size:13px}
 #faceGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-block:10px}
 #faceGrid button{display:grid;justify-items:center;align-content:center;color:#3d5788;border-radius:10px;background:#f3f6fc;border:1px solid transparent;min-height:65px;font-size:11px}
 #faceGrid img{width:46px;height:41px;object-fit:contain;margin-bottom:2px}
@@ -185,6 +179,13 @@
    animation all follow it. Keep the preview's dimensions label legible. */
 #panel.silhouette{transform-origin:0 0;transform:translate3d(var(--x),var(--y),0) scale(var(--wallet-scale,1))}
 #sizer #think{transform-origin:0 0!important;scale:var(--preview-scale,1)}
+/* A non-interactive miniature shows the true viewport limits while an
+   offset is edited. Only the card and a local pet reference are drawn. */
+#sizer[data-preview=position]{background:#e7effa;box-shadow:inset 0 0 0 3px #7597c3;border-radius:18px;overflow:hidden}
+#sizer[data-preview=position]::after{display:none}
+#sizer:not([data-preview=position])>canvas{display:none}
+#sizer[data-preview=position]>canvas{position:absolute;left:var(--pet-x);top:var(--pet-y);width:var(--pet-w);height:var(--pet-h)}
+#sizer[data-preview=position] #think{position:absolute;left:var(--map-x);top:var(--map-y)}
 #sizer::after{position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 16px);content:attr(data-size);white-space:nowrap;color:white;background:#162c50ef;font:600 13px/24px "Segoe UI","Microsoft YaHei",sans-serif;border-radius:8px;padding:0 9px}
 /* Keep the tip fixed while the rest of the balloon softly settles. */
 #panel #think[data-shape=bubble]{transform-origin:var(--tail) 100%;animation:billow .38s cubic-bezier(.25,.65,.3,1)}

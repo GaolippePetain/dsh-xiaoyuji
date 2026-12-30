@@ -60,12 +60,19 @@ function multiply(dst,a,b){
     for(let r=0;r<4;r++)dst[k+r]=a[r]*x+a[4+r]*y+a[8+r]*z+a[12+r]*w
   }
 }
-function rotateAt(m,p,a){
-  const x=a[0],y=a[1],z=a[2],u=sin(x),v=sin(y),w=sin(z),U=cos(x),V=cos(y),W=cos(z)
-  // Y*X*Z in rest coordinates. The order lets the elbows and knees flex in their own plane.
-  m[0]=V*W+v*u*w;m[1]=U*w;m[2]=V*u*w-v*W;m[3]=0
-  m[4]=v*u*W-V*w;m[5]=U*W;m[6]=v*w+V*u*W;m[7]=0
-  m[8]=v*U;m[9]=-u;m[10]=V*U;m[11]=0
+function rotateAt(m,p,a,q){
+  if(q){
+    const [x,y,z,w]=q
+    m[0]=1-2*(y*y+z*z);m[1]=2*(x*y+z*w);m[2]=2*(x*z-y*w);m[3]=0
+    m[4]=2*(x*y-z*w);m[5]=1-2*(x*x+z*z);m[6]=2*(y*z+x*w);m[7]=0
+    m[8]=2*(x*z+y*w);m[9]=2*(y*z-x*w);m[10]=1-2*(x*x+y*y);m[11]=0
+  }else{
+    const x=a[0],y=a[1],z=a[2],u=sin(x),v=sin(y),w=sin(z),U=cos(x),V=cos(y),W=cos(z)
+    // Y*X*Z in rest coordinates. The order lets the elbows and knees flex in their own plane.
+    m[0]=V*W+v*u*w;m[1]=U*w;m[2]=V*u*w-v*W;m[3]=0
+    m[4]=v*u*W-V*w;m[5]=U*W;m[6]=v*w+V*u*W;m[7]=0
+    m[8]=v*U;m[9]=-u;m[10]=V*U;m[11]=0
+  }
   for(let j=0;j<3;j++)m[12+j]=p[j]-m[j]*p[0]-m[4+j]*p[1]-m[8+j]*p[2]+(a[3+j]||0)
   m[15]=1
 }
@@ -93,9 +100,9 @@ function makePose(rig,pieces){
   }
   const channels=Array.from({length:42},()=>new Float32Array(6))
   const weights=[new Float32Array(22),new Float32Array(9)]
-  return {channels,weights,palette,solve(){
+  return {channels,weights,palette,solve(rotations){
     rig.forEach(({pivot,parent,n},i)=>{
-      rotateAt(temp,pivot,channels[n])
+      rotateAt(temp,pivot,channels[n],rotations?.[n])
       if(parent<0)blocks[i].set(temp)
       else multiply(blocks[i],blocks[parent],temp)
     })
@@ -471,6 +478,21 @@ function createFish3D(canvas,buffer,{mini=false,frameRate,touch=false,fast=true}
   let dead=false,engine=null,pose,request=0,born=now(),prev=0
   let resizeObserver,visible=true,cssHeight=0,scale=0
   let last=born-10,lastDrag=-10,kind='idle',held=false,sleeping=false,blinkAt=born+4.2
+  let custom=null
+  function isDancing(){
+    return !!custom&&kind==='dance'&&(retained==='dance'||now()-last<custom.end)
+  }
+  function stopDance(){
+    if(custom&&kind==='dance'){kind='idle';interruptUntil=-10}
+  }
+  function setDance(player){
+    if(custom===player||mini||dead)return
+    if(kind==='dance'){
+      if(retained==='dance')last=now()
+      else{kind='idle';interruptUntil=-10}
+    }
+    custom=player
+  }
   let gx=0,gy=0,dx=0,dy=0,keyAt=-10,side=1,eyesAt=-10,expression=''
   const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)')
   const springs=Object.create(null)
@@ -525,7 +547,7 @@ function createFish3D(canvas,buffer,{mini=false,frameRate,touch=false,fast=true}
     const pat=act('pat',.24,1.53),combo=act('combo',.18,1.72),pout=act('pout',.2,1.85)
     const poke=act('poke',.14,1.16),play=act('play',.22,1.68)
     const wag=play*sin(11*t)*m
-    const dance=kind==='dance'?ease(t/.34)*(retained==='dance'?1:ease((5-t)/.52)):0,rhythm=sin(t*6.2)*dance*m
+    const dance=kind==='dance'&&!custom?ease(t/.34)*(retained==='dance'?1:ease((5-t)/.52)):0,rhythm=sin(t*6.2)*dance*m
     const hold=kind==='hold'?ease(t/.15):0,land=act('drop',.15,.47),lift=act('drop',.39,.72)
     const carry=spring('carry',held?1:0,22,.89)
     const fast=held?exp(-max(0,time-lastDrag-.04)*10)*m:0
@@ -680,7 +702,9 @@ function createFish3D(canvas,buffer,{mini=false,frameRate,touch=false,fast=true}
     const k=({glasses:5,cry:6,sweat:7,loading:4,surprise:8})[effect]
     if(effect==='dazed')f[21]=1
     if(k&&(recent||effect!=='loading')&&(symbols||preview||effect===retained||k===5||k===6))e[k]=1
-    pose.solve()
+    // Use the authored clip instead of the built-in dance. Untracked joints
+    // retain their idle pose. No motion data changes the camera or pet size.
+    pose.solve(kind==='dance'&&custom?custom.frame(b,t,retained==='dance'):null)
     engine.render(pose,age)
     // The default WebGL drawing buffer is discarded after presentation.
     // Copy synchronously here, before this animation frame is submitted.
@@ -697,7 +721,7 @@ function createFish3D(canvas,buffer,{mini=false,frameRate,touch=false,fast=true}
     paused=value
     if(engine)visibility()
   }
-  const api={ready:null,react,look,drag,petPose,setThinking,setSymbols,setHeldAction,mirrorTo,setPaused,destroy,onBeforeFrame:null,setFrameRate:pacer.set,stats}
+  const api={ready:null,react,look,drag,petPose,setThinking,setSymbols,setHeldAction,setDance,isDancing,stopDance,mirrorTo,setPaused,destroy,onBeforeFrame:null,setFrameRate:pacer.set,stats}
   if(touch)api.setFast=value=>{fast=value;scale=0;pacer.reset()}
   function visibility(){
     if(dead)return
@@ -779,7 +803,7 @@ function createFish3D(canvas,buffer,{mini=false,frameRate,touch=false,fast=true}
     api.onBeforeFrame=null
     mirror=null;thinking=false;interruptUntil=mirrorAt=-10
     stats.fps=stats.walk=0
-    dead=true;cancelAnimationFrame(request);engine?.destroy();engine=null;pose=null
+    dead=true;cancelAnimationFrame(request);engine?.destroy();engine=null;pose=null;custom=null
   }
   api.ready=ready
   return api

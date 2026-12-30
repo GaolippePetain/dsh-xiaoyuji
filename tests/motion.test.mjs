@@ -61,6 +61,36 @@ test('switching views during decode, pausing and changing rate keep at most one 
   assert.deepEqual(counts(),{running:false,draws,destroyed:1})
 })
 
+test('an imported track reaches the real model, loops while held, and releases on interruption',async()=>{
+  const {fish,step}=await viewer()
+  const create=runInNewContext(source('dance-player.js')+'\ncreateDancePlayer')
+  const player=create({duration:1,tracks:[{bone:'head',times:[0,1],values:[0,0,0,1,0,0,Math.SQRT1_2,Math.SQRT1_2]}]})
+  const angle=({pose,model})=>{
+    const i=model.rig.findIndex(j=>j.n===14),p=model.rig[i].parent,m=pose.palette
+    const dot=(r,c)=>m[r]*m[c]+m[r+1]*m[c+1]+m[r+2]*m[c+2]
+    // Cancel the parent transform. The midpoint must be 45 degrees about Z.
+    return Math.atan2(dot(16*p+4,16*i),dot(16*p,16*i))
+  }
+  fish.setDance(player)
+  fish.react('dance',true)
+  assert.ok(Math.abs(angle(step(500))-Math.PI/4)<1e-5)
+  step(710)
+  assert.equal(fish.isDancing(),false)
+  fish.setHeldAction('dance')
+  fish.react('dance')
+  assert.ok(Math.abs(angle(step(2500))-Math.PI/4)<1e-5)
+  assert.equal(fish.isDancing(),true)
+  fish.setHeldAction('')
+  assert.equal(fish.isDancing(),false)
+  fish.react('dance',true)
+  fish.stopDance()
+  assert.equal(fish.isDancing(),false)
+  fish.setDance(null)
+  fish.react('dance',true)
+  assert.ok(Math.abs(angle(step(500)))<.5)
+  fish.destroy()
+})
+
 test('all fifteen actions and their held poses preserve the standing projection',async()=>{
   const {fish,step}=await viewer()
   for(const held of [false,true]){

@@ -20,7 +20,7 @@ function createPetModel({demo=false}={}){
     const header=new DataView(bytes)
     if(header.getUint32(0,true)!==0x46546c67||header.getUint32(4,true)!==2||
        header.getUint32(8,true)!==size)throw Error(invalid)
-    if(!window.crypto?.subtle)throw Error('此窗口无法校验模型，请在本机 Harness 打开。')
+    if(!window.crypto?.subtle)throw Error('此窗口无法校验模型，请在本机安全窗口打开。')
     const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
     check()
     if(Array.from(hash,n=>n.toString(16).padStart(2,'0')).join('')!==digest)throw Error(invalid)
@@ -105,7 +105,8 @@ function createPetModel({demo=false}={}){
     request=new AbortController()
     const timeout=setTimeout(()=>request?.abort(),10000)
     try{
-      const response=await fetch('/dsh-xiaoyu/character.vrm',{
+      const bundled=typeof standalone!=='undefined'&&standalone
+      const response=await fetch(bundled?'/assets/character.vrm':'/dsh-xiaoyu/character.vrm',{
         signal:request.signal,cache:'no-store',redirect:'error'
       })
       if(!response.ok||response.status===204)throw Error('未找到模型，请选择小鱼机 v0.3 的 VRM 原文件。')

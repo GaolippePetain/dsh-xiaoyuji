@@ -1,6 +1,9 @@
 * text=auto eol=lf
 *.vrm binary
 *.png binary
+*.jpg binary
+*.exe binary
+*.dll binary
 *.mp3 binary
 *.tgz binary
 /downloads export-ignore

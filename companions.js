@@ -1,3 +1,10 @@
+function springArt(el,percent,cropped,pressed=false){
+  const k=percent/100
+  const pose=(x,y,r=0)=>'scale('+(1+k*x)+','+(1+k*y)+') rotate('+(cropped?0:r*k)+'deg)'
+  const frames=pressed?['none',pose(.055,-.075)]:[pose(.12,-.18),pose(-.075,.10,-2),pose(.04,-.035),pose(-.007,.02),'none']
+  return el.animate(frames.map(transform=>({transform})),{duration:pressed?92:430,easing:'ease-out',fill:pressed?'forwards':'none'})
+}
+
 // Still art uses a single cached canvas. Only the sign needs live lettering.
 function createBoard(canvas,src,options){
   const img=new Image(),ctx=canvas.getContext('2d')
@@ -101,10 +108,7 @@ function createBoard(canvas,src,options){
     if(dead||['type','wake','sleep','idle'].includes(key))return
     bounce?.cancel()
     if(still.matches||!options.spring)return
-    const k=options.spring/100
-    const pose=(x,y,r=0)=>'scale('+(1+k*x)+','+(1+k*y)+') rotate('+(cropped?0:r*k)+'deg)'
-    const frames=key==='press'?['none',pose(.055,-.075)]:[pose(.12,-.18),pose(-.075,.10,-2),pose(.04,-.035),pose(-.007,.02),'none']
-    bounce=canvas.animate(frames.map(transform=>({transform})),{duration:key==='press'?92:430,easing:'ease-out',fill:key==='press'?'forwards':'none'})
+    bounce=springArt(canvas,options.spring,cropped,key==='press')
   }
   return {ready,react,look(){},petPose(){},drag(){bounce?.cancel()},
     setSide(isLeft){
@@ -122,6 +126,214 @@ function createBoard(canvas,src,options){
     },
     setThinking,
     destroy(){dead=true;cancelAnimationFrame(cloudFrame);bounce?.cancel()}}
+}
+
+// This decoration lives in the pet's Shadow DOM. Only measure the host card,
+// never reparent it or write to the editor, its controls or their styles.
+function composerPeek({img,toggle,src,cfg,save,signal,strip,$,layers,chirp,syncBounceRow}){
+  let anchor=null,frame=0,listeners=null,drag=null,track=null,spring=null
+  const still=matchMedia('(prefers-reduced-motion: reduce)')
+  const trim=winterTrim({$,layers,cfg})
+  const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
+  cfg.christmasX=Number.isFinite(cfg.christmasX)?clamp(cfg.christmasX,0,1):.76
+  const movable=()=>cfg.christmasPeek&&cfg.christmasDrag
+  function bounce(){
+    spring?.cancel()
+    if(!img.hidden&&!still.matches&&cfg.spring)spring=springArt(img,cfg.spring,true)
+  }
+  function tap(){
+    bounce()
+    chirp()
+  }
+  function finish(commit){
+    const state=drag
+    if(!state)return
+    drag=null
+    if(img.hasPointerCapture(state.id))img.releasePointerCapture(state.id)
+    if(movable())img.dataset.move='ready'
+    if(commit&&!state.moved)tap()
+    else if(commit&&state.allow){cfg.christmasX=state.ratio;save()}
+    schedule()
+  }
+  function hideAvatar(){
+    finish(false)
+    spring?.cancel()
+    img.hidden=true
+    track=null
+  }
+  function hide(){
+    hideAvatar()
+    trim.hide()
+  }
+  function move(e){
+    if(!drag||e.pointerId!==drag.id||!track)return
+    if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5)return
+    drag.moved=true
+    if(!drag.allow)return
+    const {left,width,lo,hi}=track
+    drag.ratio=(clamp(e.clientX-drag.offset,lo,hi)-left)/width
+    schedule()
+  }
+  img.addEventListener('pointerdown',e=>{
+    if(!cfg.christmasPeek||drag||!track||e.button!==0||!e.isPrimary)return
+    e.preventDefault()
+    spring?.cancel()
+    const r=img.getBoundingClientRect()
+    img.setPointerCapture(e.pointerId)
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,allow:movable(),offset:e.clientX-r.left-r.width/2,ratio:track.actual}
+    if(drag.allow)img.dataset.move='active'
+  },{signal})
+  img.addEventListener('pointermove',move,{signal})
+  img.addEventListener('pointerup',e=>{
+    if(drag?.id!==e.pointerId)return
+    move(e)
+    finish(true)
+  },{signal})
+  for(const type of ['pointercancel','lostpointercapture'])img.addEventListener(type,e=>{
+    if(drag?.id===e.pointerId)finish(false)
+  },{signal})
+  img.addEventListener('keydown',e=>{
+    if(!track||!cfg.christmasPeek)return
+    if(e.key==='Enter'||e.key===' '){
+      e.preventDefault();e.stopPropagation()
+      if(!e.repeat)tap()
+      return
+    }
+    if(!movable())return
+    const {lo,hi,actual,left,width}=track
+    const here=left+actual*width
+    const x={ArrowLeft:here-8,ArrowRight:here+8,Home:lo,End:hi}[e.key]
+    if(typeof x!=='number')return
+    e.preventDefault();e.stopPropagation()
+    cfg.christmasX=(clamp(x,lo,hi)-left)/width
+    save();schedule()
+  },{signal})
+  const excluded='[hidden],[inert],[aria-hidden="true"],[data-conversation-variant="embedded"],[data-content-phase="settling"],[role="dialog"],aside'
+  const schedule=()=>{if(listeners&&!frame)frame=requestAnimationFrame(place)}
+  const changes=new MutationObserver(schedule)
+  const sizes=new ResizeObserver(schedule)
+  function observe(card){
+    if(anchor!==card)finish(false)
+    changes.disconnect();sizes.disconnect()
+    anchor=card
+    if(!card)return
+    sizes.observe(card)
+    if(card.parentElement)sizes.observe(card.parentElement)
+    // Watch only the route to the card. Streaming chat text is not observed.
+    for(let el=card;el&&el!==document.body;el=el.parentElement)
+      changes.observe(el,{childList:true,attributeFilter:['style','class','hidden','inert','aria-hidden','data-content-phase','data-composer-card']})
+  }
+  function visible(card){
+    if(!card?.isConnected||!card.hasAttribute('data-composer-card')||card.closest(excluded))return false
+    const r=card.getBoundingClientRect()
+    return r.width>=140&&r.height>=25&&r.right>0&&r.left<innerWidth&&r.top<innerHeight&&r.bottom>0&&
+      (card.checkVisibility?card.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}):getComputedStyle(card).visibility==='visible')
+  }
+  function place(){
+    frame=0
+    if(!listeners||document.hidden||img.getRootNode().host?.hidden){hide();return}
+    if(!visible(anchor)){
+      const cards=document.getElementById('root')?.querySelectorAll('[data-composer-card]')||[]
+      const card=Array.from(cards).find(visible)
+      if(!card){
+        if(anchor&&!anchor.isConnected)observe(null)
+        hide()
+        return
+      }
+      observe(card)
+    }
+    const r=anchor.getBoundingClientRect(),v=window.visualViewport
+    const top=v?.offsetTop||0,left=v?.offsetLeft||0,right=left+(v?.width||innerWidth)
+    const size=Math.min(56,Math.max(36,Math.round(r.width*.068)),Math.floor(r.top-top-4))
+    // Keep the whole image outside the native border, including at fractional zoom.
+    const y=Math.floor(r.top)-size
+    if(r.top<=top||r.top>top+(v?.height||innerHeight)){hide();return}
+    // Leave action menus and the task status line readable. The home-page
+    // composer can be standalone, without a data-composer-seat ancestor.
+    const seat=anchor.closest('[data-composer-seat]')||anchor
+    const obstacles=[strip,...seat.querySelectorAll('[data-chat-running],[role="status"],[role="menu"],[role="listbox"],[data-composer-overlay] > *')]
+      .filter(el=>!el.hidden).map(el=>el.getBoundingClientRect())
+      .filter(b=>b.width>1&&b.height>1&&b.bottom>r.top-96&&b.top<r.top&&b.right>r.left&&b.left<r.right)
+    trim.place(anchor,r,r.top-top,obstacles.length>0)
+    if(!cfg.christmasPeek||!img.naturalWidth||size<28){hideAvatar();return}
+    const inset=Math.min(24,r.width*.08)
+    const lo=Math.max(r.left+inset,left)+size/2,hi=Math.min(r.right-inset,right)-size/2
+    if(hi<lo){hideAvatar();return}
+    for(const ratio of [drag?.ratio??cfg.christmasX,.24,.76,.5]){
+      const x=Math.round(clamp(r.left+r.width*ratio,lo,hi)-size/2)
+      if(obstacles.some(b=>b.bottom>y&&b.right>x-4&&b.left<x+size+4))continue
+      track={lo,hi,left:r.left,width:r.width,actual:(x+size/2-r.left)/r.width}
+      if(movable())img.setAttribute('aria-valuenow',String(Math.round(track.actual*100)))
+      if(img.width!==size)img.width=img.height=size
+      img.style.left=x+'px'
+      img.style.top=y+'px'
+      img.toggleAttribute('data-flip',cfg.christmasFlip&&track.actual<.5)
+      img.hidden=false
+      return
+    }
+    hideAvatar()
+  }
+  function stop(){
+    listeners?.abort();listeners=null
+    cancelAnimationFrame(frame);frame=0
+    observe(null);hide()
+  }
+  function sync(){
+    if(signal.aborted||(!cfg.christmasPeek&&!trim.enabled()))return
+    if(!listeners){
+      listeners=new AbortController()
+      const options={passive:true,signal:listeners.signal}
+      img.addEventListener('load',schedule,options)
+      window.addEventListener('blur',()=>finish(false),options)
+      for(const type of ['focusin','focusout','input'])document.addEventListener(type,e=>{
+        if(cfg.winterScene&&anchor?.contains(e.target))schedule()
+      },options)
+      document.addEventListener('scroll',schedule,{...options,capture:true})
+      document.addEventListener('transitionend',e=>{
+        if(anchor&&e.target.contains(anchor))schedule()
+      },options)
+      document.addEventListener('visibilitychange',schedule,options)
+      window.addEventListener('resize',schedule,options)
+      window.visualViewport?.addEventListener('resize',schedule,options)
+      window.visualViewport?.addEventListener('scroll',schedule,options)
+    }
+    if(cfg.christmasPeek&&!img.hasAttribute('src'))img.src=src
+    schedule()
+  }
+  function controls(){
+    syncBounceRow()
+    $('christmasDrag').disabled=!cfg.christmasPeek
+    $('christmasFlip').disabled=!cfg.christmasPeek
+    $('dragPeekRow').toggleAttribute('data-disabled',!cfg.christmasPeek)
+    $('flipPeekRow').toggleAttribute('data-disabled',!cfg.christmasPeek)
+    finish(false)
+    if(!movable()){
+      img.removeAttribute('data-move')
+      img.removeAttribute('aria-valuenow')
+    }
+    if(cfg.christmasPeek){
+      if(movable())img.dataset.move='ready'
+      img.removeAttribute('aria-hidden')
+      img.tabIndex=0
+      img.setAttribute('role',movable()?'slider':'button')
+      img.setAttribute('aria-label',movable()?'圣诞头像水平位置':'点按圣诞头像')
+    }else{
+      for(const attr of ['tabindex','role','aria-label'])img.removeAttribute(attr)
+      img.setAttribute('aria-hidden','true')
+    }
+  }
+  for(const control of [toggle,$('christmasDrag'),$('christmasFlip'),$('winterScene')]){
+    control.checked=cfg[control.id]
+    control.onchange=()=>{
+      cfg[control.id]=control.checked;save()
+      controls()
+      if(cfg.christmasPeek||trim.enabled())sync()
+      else stop()
+    }
+  }
+  controls()
+  signal.addEventListener('abort',stop,{once:true})
+  return {sync,bounce}
 }
 
 // Only local image files. Independent keys for the task row and each balance state.

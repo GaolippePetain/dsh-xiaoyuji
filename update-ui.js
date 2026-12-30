@@ -1,8 +1,44 @@
+// Ship the highlights with the running client. Never show a downloaded
+// version's changes until that version actually boots.
+const releaseHighlights={
+  '6.16.4':[
+    'Windows 独立桌宠。在「大小」里开启后，退出 Harness 也能和 2D、3D 或静图小鱼机互动。余额和任务提醒仍留在聊天窗口。',
+    '余额框可常驻。点金额或侧边 ¥ 收起。调整样式、位置和表情时能直接预览。',
+    '可开启峰谷价切换提醒。转峰价时趴下，转谷价时欢呼。两种提醒和三档余额的表情都能自选、导入或隐藏。',
+    '3D 支持自由拖放，默认不吸边。散步可选自由、限定区域、直达对面、中途小停或穿隧道，也可只在空闲时走。',
+    '在「互动 → 3D 舞蹈」导入本机的 .vrma 或 .vmd 动作，试跳后随时换舞。',
+    '点侧边头像即可收起。三种形态能分别调整快捷按钮。在电脑上开启鼠标避让，桌宠会变淡，方便选字。',
+    '「外观 → 输入框装饰」可开启冬日雪景和圣诞头像。点头像有回弹和捏捏声，还可沿框拖动、自动翻转。支持电脑和手机网页。',
+    '在「提醒与更新」里可回看公告或关闭推送。关闭推送不影响自动更新设置。',
+    '修复手动散步被鼠标打断、手机快速拖动后点菜单偶尔失灵，以及部分桌面版更新请求被拒的问题。'
+  ]
+}
+// Group catch-up notes by the version that actually shipped the changes.
+// Bind the selection to this build so a later release won't inherit stale dates.
+const releaseRecap={
+  '6.16.4':[
+    {title:'12 月 30 日 · 6.16.3',items:[
+      '电脑和安卓本机可开启「全自动更新」，默认关闭。等任务和待处理消息结束再安装，有新任务就继续等，不会强制重启。',
+      '修复了电脑更新后有时仍显示旧版本号的问题。'
+    ]},
+    {title:'12 月 29 日 · 6.16.2',items:[
+      '每天自动检查新版。在「提醒」里点「立即更新」，无需先卸载，同一配置下保留原设置。下载不通时会尝试 GitHub 备用通道。',
+      '点「✦ → 编辑」可换掉六个快捷动作，2D、3D 和静图各记一套。',
+      '设置分成大小、外观、互动和提醒。对话气泡默认跟随余额框缩放，也能单独调。',
+      '3D 动作保持镜头稳定，出现感叹号和思考符号时，小鱼机不会突然变小。'
+    ]},
+    {title:'12 月 28 日 · 6.14.0 至 6.15.3',items:[
+      '默认 60 帧，可选 30、60、120 帧或跟随屏幕。系统减少动效时不再强制降到 10 帧。',
+      '电脑与安卓 DSH Go 共用安装包，支持免 Git 安装。手机适配了聊天页浮层、触摸操作和软键盘。',
+      '修复旧版安卓气泡显示、滑动时余额框跑偏和快划后轻点余额框关闭按钮没反应的问题。按实际尺寸绘制，显示近 10 秒帧率。'
+    ]}
+  ]
+}
 // One shared check per day. Keep the install permission in memory only.
 // Notifications wait for an idle pet and never replace a balance or task.
 function updatePanel({$,cfg,key:settingsKey,signal,mode,show,close,save,align,busy,mayShow}){
   const empty={tick(){},yieldToTask(){}}
-  if(demo){$('updatePrefs').hidden=true;return empty}
+  if(demo||(typeof standalone!=='undefined'&&standalone)){$('updatePrefs').hidden=true;return empty}
   const day=86400000,key='xyj-update-check-v1',route='/dsh-xiaoyu/update'
   const toggle=$('autoUpdate'),automatic=$('autoInstall'),check=$('checkUpdate'),info=$('updateInfo')
   const install=$('installUpdate'),later=$('laterUpdate'),get=$('getUpdate')
@@ -11,6 +47,65 @@ function updatePanel({$,cfg,key:settingsKey,signal,mode,show,close,save,align,bu
   let queued=null,inFlight=false,notice=null,quietUntil=0
   const version=v=>/^(?:0|[1-9]\d{0,5})(?:\.(?:0|[1-9]\d{0,5})){2}$/.test(v)
   const visible=()=>mode()==='upgrade'
+  const lastKey='xyj-last-version-v1',newsKey='xyj-news-enabled-v1'
+  const notesAt=Date.now()+3000
+  let enabled=true,unread=false,autoNews=false
+  const hasNews=!!releaseHighlights[buildVersion]?.length
+  function reached(current){
+    if(!version(current))return false
+    const seen=current.split('.').map(Number),running=buildVersion.split('.').map(Number)
+    const i=seen.findIndex((part,i)=>part!==running[i])
+    return i<0||seen[i]>running[i]
+  }
+  function markSeen(){
+    unread=false
+    try{
+      if(!reached(localStorage.getItem(lastKey)))localStorage.setItem(lastKey,buildVersion)
+    }catch{}
+  }
+  // Older clients had settings and a check timestamp but no version marker.
+  // A new profile starts quietly. Never move the marker backwards on rollback.
+  try{
+    enabled=localStorage.getItem(newsKey)!=='0'
+    const last=localStorage.getItem(lastKey)
+    let prior=version(last)
+    if(!last){
+      const checked=localStorage.getItem(key)
+      prior=checked!==null&&/^\d+$/.test(checked)
+      if(!prior){
+        const old=JSON.parse(localStorage.getItem(settingsKey)||'null')
+        prior=Number.isFinite(old?.size)&&typeof old?.autowalk==='boolean'
+      }
+    }
+    unread=enabled&&hasNews&&prior&&!reached(last)
+    if(!unread)markSeen()
+  }catch{markSeen()}
+  function syncNews(){
+    $('showNews').checked=enabled
+    $('muteNews').hidden=!enabled
+    if(!enabled){
+      pending=false;notice=null;markSeen()
+      if((autoNews&&mode()==='whatsNew')||(visible()&&autoPrompt&&!installing))close()
+    }
+  }
+  function setNews(value){
+    enabled=value
+    try{localStorage.setItem(newsKey,enabled?'1':'0')}catch{
+      $('newsHelp').textContent='本机无法保存设置，推送选择仅在当前页面生效。'
+    }
+    syncNews()
+  }
+  function readNews(auto){
+    autoNews=auto
+    show('whatsNew')
+    markSeen()
+  }
+  $('readNews').hidden=!hasNews
+  $('readNews').onclick=()=>readNews(false)
+  $('showNews').onchange=()=>setNews($('showNews').checked)
+  $('dismissNews').onclick=close
+  $('muteNews').onclick=()=>{setNews(false);if(mode()==='whatsNew')close()}
+  syncNews()
   function remember(at){
     next=at
     try{localStorage.setItem(key,String(at))}catch{}
@@ -41,6 +136,11 @@ function updatePanel({$,cfg,key:settingsKey,signal,mode,show,close,save,align,bu
     save()
   }
   window.addEventListener('storage',event=>{
+    if(event.key===newsKey||event.key===lastKey){
+      if(event.key===newsKey){enabled=event.newValue!=='0';syncNews()}
+      else if(reached(event.newValue))unread=false
+      return
+    }
     if(event.key!==settingsKey&&event.key!==null)return
     try{
       const saved=JSON.parse(localStorage.getItem(settingsKey))
@@ -95,7 +195,7 @@ function updatePanel({$,cfg,key:settingsKey,signal,mode,show,close,save,align,bu
           // Recheck on remount if the overlay is torn down before applying.
           remember(0)
         }else if(manual&&mode()==='prefs')offer(false)
-        else if(!manual&&cfg.autoUpdate)pending=true
+        else if(!manual&&cfg.autoUpdate&&enabled)pending=true
       }else info.textContent='当前已是最新版本。'
     }catch{
       if(signal.aborted||id!==serial)return
@@ -116,7 +216,7 @@ function updatePanel({$,cfg,key:settingsKey,signal,mode,show,close,save,align,bu
   function automaticResult(message,action){
     queued=null
     info.textContent=message
-    notice={message,action}
+    notice=enabled?{message,action}:null
     remember(Date.now()+(action==='failed'?3600000:day))
   }
   async function advance(){
@@ -138,7 +238,7 @@ function updatePanel({$,cfg,key:settingsKey,signal,mode,show,close,save,align,bu
         item.due=Date.now()+5000
         info.textContent='还有任务在运行，结束后会继续更新。'
       }else if(result.confirm){
-        queued=null;release.reason=result.message;pending=true
+        queued=null;release.reason=result.message;pending=enabled
         info.textContent=result.message
         remember(Date.now()+day)
       }else if(!result.ok||result.version!==item.release.version){
@@ -188,8 +288,16 @@ function updatePanel({$,cfg,key:settingsKey,signal,mode,show,close,save,align,bu
   }
   return {
     tick(){
-      if(signal.aborted||document.hidden||installing||!cfg.autoUpdate||busy())return
+      if(signal.aborted||document.hidden||installing||busy())return
       const now=Date.now()
+      if(unread&&enabled&&now>=Math.max(notesAt,quietUntil)&&mayShow('news')){
+        // A second tab may already have shown this update.
+        try{
+          if(reached(localStorage.getItem(lastKey))||localStorage.getItem(newsKey)==='0')unread=false
+          else readNews(true)
+        }catch{unread=false}
+      }
+      if(!cfg.autoUpdate)return
       if(notice&&mayShow()){
         const {message,action}=notice
         notice=null;autoPrompt=false
@@ -210,6 +318,7 @@ function updatePanel({$,cfg,key:settingsKey,signal,mode,show,close,save,align,bu
     },
     yieldToTask(){
       quietUntil=Date.now()+3000
+      if(autoNews&&mode()==='whatsNew')close()
       if(visible()&&autoPrompt&&!installing){pending=true;close()}
     }
   }

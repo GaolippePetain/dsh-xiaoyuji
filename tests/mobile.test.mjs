@@ -5,13 +5,13 @@ import vm from 'node:vm'
 
 const source = name => readFileSync(new URL('../'+name,import.meta.url),'utf8')
 
-function balanceButton(){
+function balanceButton(accept){
   const src=source('widget.js')
   const bind=vm.runInNewContext(src.slice(src.indexOf('function bindBalanceClose('),
     src.indexOf('function bindOffsetRange('))+';bindBalanceClose')
   const button=new EventTarget(),events=[]
   button.click=()=>events.push('click')
-  bind(button)
+  bind(button,accept)
   const send=(action,x=0,{id=1,n=action==='end'?0:1,cancelable=true}={})=>{
     const event=new Event('touch'+action,{cancelable})
     event.changedTouches=[{identifier:id,clientX:x,clientY:10}]
@@ -27,6 +27,18 @@ test('close on a single tap without needing a compatibility click after a fling'
   send('start');send('move',2)
   assert.equal(send('end',3),true)
   assert.equal(send('end',3),false)
+  assert.deepEqual(events,['click'])
+})
+
+test('a tap owned by a price, recharge or snooze control is not captured as a card dismissal',()=>{
+  let action=true
+  const {send,events}=balanceButton(target=>target instanceof EventTarget&&!action)
+  send('start')
+  action=false
+  assert.equal(send('end'),false)
+  assert.deepEqual(events,[])
+  send('start')
+  assert.equal(send('end'),true)
   assert.deepEqual(events,['click'])
 })
 

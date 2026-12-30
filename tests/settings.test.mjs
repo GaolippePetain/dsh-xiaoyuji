@@ -5,8 +5,20 @@ import { runInNewContext } from 'node:vm'
 
 const source = readFileSync(new URL('../widget.js', import.meta.url), 'utf8')
 const helpers = source.slice(source.indexOf('function actionSet('), source.indexOf('function startFish('))
-const { actionSet, quickList, assignQuick, fitChat } = runInNewContext(
-  helpers + '\n;({actionSet, quickList, assignQuick, fitChat})', {}, {filename:'widget.js'})
+const { actionSet, quickList, assignQuick, sideButtons, fitChat } = runInNewContext(
+  helpers + '\n;({actionSet, quickList, assignQuick, sideButtons, fitChat})', {}, {filename:'widget.js'})
+
+test('side buttons recover missing keys, deduplicate and keep settings visible', () => {
+  const original=['wallet','magic','collapse','more']
+  for(const saved of [null,{},[],{order:'wallet',hidden:42}]){
+    assert.deepEqual([...sideButtons(saved).order],original)
+    assert.deepEqual([...sideButtons(saved).hidden],[])
+  }
+  const saved={order:['collapse','missing','collapse','more'],hidden:['missing','magic','more','magic','collapse']}
+  assert.deepEqual([...sideButtons(saved).order],['collapse','more','wallet','magic'])
+  assert.deepEqual([...sideButtons(saved).hidden],['magic','collapse'])
+  assert.deepEqual([...sideButtons({hidden:original}).hidden],original.slice(0,3))
+})
 
 for (const [view,count] of [['2d',9], ['3d',15], ['static',8]]) {
   test(view+' shortcuts can assign every supported action to every slot without duplicates', () => {

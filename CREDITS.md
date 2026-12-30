@@ -6,6 +6,17 @@
 
 [前往老师的小红书主页](https://www.xiaohongshu.com/user/profile/6a6cf85d0000000013032000)　·　[举牌原画](https://www.xiaohongshu.com/user/profile/6a6cf85d0000000013032000/6b2605e6000000002903e9d9)　·　[小鱼机跑到桌面上了！](https://www.xiaohongshu.com/user/profile/6a6cf85d0000000013032000/6b21ef59000000002501e357)
 
+## 输入框装饰
+
+- 圣诞头像沿用未腐化 UNROT 老师的原画。飘雪区域和输入时淡化冰霜的交互参考了 Antigravity 的节日效果，未打包其代码或素材。
+- 窗霜取自 Armenak Margarian 的实拍照片 [Frost on the window 2019-01-19](https://commons.wikimedia.org/wiki/File:Frost_on_the_window_2019-01-19.jpg)，使用 Wikimedia Commons 提供的 330 像素缩略图，按 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) 使用。
+- 上沿积雪使用 [FreeSVG 的 Snow cap vector image](https://freesvg.org/snow-cap-vector-image) 的 PNG 版本，按 CC0 使用。两张素材均由浏览器按框宽和圆角裁切显示。
+- 雪花运动在 [Peter Wetherall 的 javascript-snow](https://github.com/pweth/javascript-snow) 基础上适配，增加了局部绘制、时间步进、不可见时暂停及减少动态效果支持。版权归 Peter Wetherall（2023）所有，随包保留 [MIT 许可](assets/snow.LICENSE)。
+
+## Windows 透明窗口
+
+独立桌宠窗口使用微软 [WebView2 SDK 1.0.3537.50](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3537.50) 中的 Core、WPF 和 x64 Loader，随包附 [许可](assets/WebView2-LICENSE.txt) 与 [声明](assets/WebView2-NOTICE.txt)。窗口代码见 [DesktopPet.cs](assets/DesktopPet.cs)。浏览器运行时使用 Windows 本机版本。
+
 ## 桌宠软件
 
 | 软件 | 与小鱼机的关系 |
@@ -65,3 +76,55 @@
 | `assets/finish.mp3` | [Glass Ding.flac](https://freesound.org/people/qubodup/sounds/189318/) · qubodup | 0.262–1.722 秒 |
 
 形象、原画和模型归未腐化 UNROT，原角色包台词署名 DeepSeek。发布者已确认取得本次插件连同原版 VRM 的另行分发许可，原文件与元数据保持不变。许可限于本次插件，不能据此推定可单独提取、修改、商用或另行发布素材。请保留署名，只用于非商业 DeepSeek 拟人二创，不用于敏感内容或直播。
+
+## 设置图标
+
+[Lucide 1.8.0](https://www.npmjs.com/package/lucide/v/1.8.0) · [授权说明](https://lucide.dev/license)
+
+`settings-icons.js` 内嵌 image、circle-user-round、move-down-right 和 wallet 四个图标。
+
+```text
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

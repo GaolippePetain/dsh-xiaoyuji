@@ -26,3 +26,27 @@ function timeBand(now=Date.now()) {
     }
   }
 }
+
+// 复用挂件的秒钟。仅在连续观察到同一个切换点时提醒，休眠后不补发旧消息。
+function createPriceWatch() {
+  let band=null, checkedAt=0, announcedAt=-1
+  return function watchPrice(now,enabled) {
+    if (!enabled || !Number.isFinite(now)) {
+      band=null
+      return null
+    }
+    const gap=now-checkedAt
+    checkedAt=now
+    if (!band || gap<0 || gap>60000) {
+      band=timeBand(now)
+      return null
+    }
+    if (now<band.next) return null
+    const previous=band
+    band=timeBand(now)
+    // 校时回拨后再次经过同一切换点，也只提醒一次。
+    if (previous.next<=announcedAt || previous.peak===band.peak) return null
+    announcedAt=previous.next
+    return band
+  }
+}

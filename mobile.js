@@ -47,8 +47,10 @@ function attachPet(start, ready) {
 // controls backing rectangles under their visible bounds, never a screen
 // blocker. Passive speech/animation, gutters and blank chat pass through.
 function registerPetTouches(seat,dom,signal){
-  const controls=['hit','wallet','magic','more','panel'].map(id=>dom.getElementById(id))
+  const controls=['hit','wallet','magic','collapse','more','panel'].map(id=>dom.getElementById(id))
   const areas=[]
+  const pet=dom.getElementById('pet')
+  let inTunnel=false
   let frame=0,timer=0,last=-Infinity
   function paint(){
     frame=timer=0
@@ -83,13 +85,21 @@ function registerPetTouches(seat,dom,signal){
     while(areas.length>index)areas.pop().remove()
   }
   function schedule(){
+    // Flush the native hit rectangles immediately on both tunnel boundaries.
+    // A delayed hit box over the conversation would swallow the next tap.
+    if(!signal.aborted&&inTunnel!==pet.classList.contains('inTunnel')){
+      inTunnel=!inTunnel
+      cancelAnimationFrame(frame);clearTimeout(timer)
+      paint()
+      return
+    }
     if(frame||timer||signal.aborted)return
     const delay=90-(performance.now()-last)
     if(delay>0)timer=setTimeout(paint,delay)
     else frame=requestAnimationFrame(paint)
   }
   const changes=new MutationObserver(schedule),sizes=new ResizeObserver(schedule)
-  for(const el of [...controls,dom.getElementById('pet'),dom.getElementById('dock')]){
+  for(const el of [...controls,pet,dom.getElementById('dock')]){
     changes.observe(el,{attributes:true,attributeFilter:['hidden','class','style','data-behavior']})
     sizes.observe(el)
   }

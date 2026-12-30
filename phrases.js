@@ -72,7 +72,7 @@ function createPhrases({cfg,lines,layers,save,pop,back,close,change=()=>{}}){
   const section=document.createElement('section')
   section.id='phrases';section.className='sheet';section.hidden=true
   section.innerHTML=
-    '<header><button class="icon" id="phraseBack" aria-label="返回设置">‹</button><span>台词与表情</span><button class="icon" id="phraseClose" aria-label="关闭">×</button></header>'+
+    '<header><button class="icon" id="phraseBack" aria-label="返回设置">‹</button><span>台词与任务提示</span><button class="icon" id="phraseClose" aria-label="关闭">×</button></header>'+
     '<div id="phraseTabs" class="switch" role="group" aria-label="台词类别">'+
     '<button data-group="think">思考</button><button data-group="lines">点击</button>'+
     '<button data-group="patLines">摸头</button><button data-group="idleLines">闲聊</button></div>'+

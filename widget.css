@@ -8,9 +8,50 @@ button,input{font:inherit;color:inherit;touch-action:manipulation;pointer-events
 button{border:0;cursor:pointer;background:none;padding:0}
 button:focus-visible,input:focus-visible{outline:3px solid #53b4fe;outline-offset:3px}
 #pet,#panel,#note{position:absolute;top:0;left:0;transform:translate3d(var(--x),var(--y),0)}
+#composerPeek{
+  position:absolute;left:0;top:0;z-index:-2;pointer-events:auto;user-select:none;
+  -webkit-user-drag:none;object-fit:contain;cursor:pointer;touch-action:pan-y pinch-zoom;
+  transform-origin:50% 100%;-webkit-touch-callout:none
+}
+#composerPeek[data-flip]{scale:-1 1}
+#composerPeek[data-move]{touch-action:none;cursor:grab}
+#composerPeek[data-move=active]{cursor:grabbing}
+#composerPeek:focus-visible{outline:2px solid #539aff;outline-offset:-2px;border-radius:6px}
+#winterPrefs label{cursor:pointer}
+#peekRow{gap:8px}
+#dragPeekRow,#flipPeekRow{padding-left:34px}
+#dragPeekRow[data-disabled],#flipPeekRow[data-disabled]{color:#7481a1;cursor:default}
+#peekRow img{object-fit:contain;flex:none}
+#winter,#winter>*{position:absolute;pointer-events:none;user-select:none;left:0;top:0}
+#winter{z-index:-3;--ice:#e5f7ff}
+#winter.light{--ice:#6093b6}
+#winterSnow{mask-image:linear-gradient(transparent,#000 30%)}
+#winterCap{
+  background-image:var(--cap),var(--cap),var(--cap);
+  background-position:0 24.3%,73px 24%,57% 26%;
+  background-size:77px 520%,117px 470%,380% 520%;
+  background-repeat:repeat-x,repeat-x,no-repeat;
+  transform:scaleY(.25);transform-origin:center bottom;
+  filter:brightness(1.19) saturate(1.5);
+  mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent);
+}
+#winter.light #winterCap{filter:brightness(1.03) saturate(2.4)}
+#winterFrost{inset:1px;overflow:hidden;opacity:.68;transition:opacity .28s ease}
+#winterFrost.faint{opacity:.08}
+#winterFrost i{position:absolute;top:0;right:0;width:min(37%,147px);height:min(78%,92px);
+  mask-image:radial-gradient(ellipse 98% 98% at right top,black 3%,#0007 47%,transparent 100%)}
+#winterFrost i+i{inset:auto auto 0 0;transform:rotate(180deg);opacity:.5;width:min(24%,100px);height:min(61%,63px)}
+#winterFrost i:before{content:"";position:absolute;inset:0;background:var(--ice);
+  mask-image:var(--frost);mask-size:284px auto;mask-position:right bottom;mask-mode:luminance}
+@media(prefers-reduced-motion:reduce){#winterFrost{transition:none}}
+@media(prefers-reduced-motion:no-preference){#composerPeek{animation:sheet-in .18s ease-out}}
 #pet{transform-origin:center bottom;will-change:transform}
 #pet.vrm canvas{contain:strict;filter:none}
 #pet.moving{transition:none}
+/* Keep the renderer clock alive while crossing. Also suppress touch and
+   hover rules that explicitly make the dock visible on top of the pet. */
+#pet.inTunnel,#pet.inTunnel *,#pet.inTunnel~#note{visibility:hidden!important;pointer-events:none!important}
+#pet.passing:not(.avoidEnabled) :is(#dock,#dock *){visibility:hidden!important;pointer-events:none!important}
 canvas{width:100%;height:100%;display:block;pointer-events:none;filter:drop-shadow(0 2px 1px #182a5440)}
 .mirror canvas{transform:scaleX(-1)}
 #hit{position:absolute;inset:0;display:block;cursor:grab;touch-action:none;-webkit-user-drag:none;-webkit-tap-highlight-color:transparent;clip-path:polygon(50% 8%,70% 12%,83% 23%,91% 38%,90% 56%,81% 75%,77% 79%,83% 91%,80% 98%,20% 98%,17% 91%,22% 79%,12% 66%,9% 51%,11% 35%,18% 21%,31% 12%)}
@@ -80,18 +121,21 @@ input[type=range]{min-width:0;width:125px}
 #prefs,#play{overscroll-behavior:contain}
 
 /* Hover controls sit alongside, outside the pet's interactive silhouette. */
-#dock{position:absolute;left:86%;top:9%;display:flex;flex-direction:column;gap:4px;opacity:0;visibility:hidden;transition:opacity .14s,visibility .14s;z-index:1;pointer-events:none}
+#dock{position:absolute;left:86%;top:min(9%,var(--dock-limit,100%));display:flex;flex-direction:column;gap:4px;opacity:0;visibility:hidden;transition:opacity .14s,visibility .14s;z-index:1;pointer-events:none}
 .dockLeft #dock{left:auto;right:86%}
 #dock button{display:flex;align-items:center;justify-content:center;gap:3px;width:28px;height:28px;border-radius:50%;color:#16346b;font:700 16px/1 "Segoe UI",sans-serif;background:#fff;border:1px solid #dae6ff;box-shadow:0 2px 7px #0b286341;pointer-events:none}
 #more i{display:block;width:3px;height:3px;border-radius:50%;background:currentColor}
 #dock #wallet{background:#2454bc;color:white;border-color:#bfdcff}
 #dock #magic{color:#3863ca;font-size:19px}
+#dockAvatar{display:block;pointer-events:none;width:86%;height:86%;object-fit:contain;border-radius:50%}
+#pet.dockPreview #dock{opacity:1;visibility:visible}
+#pet.mini #dock{display:none}
 #pet:not(.mini,.moving):is(.over,:focus-within,:hover) #dock,#dock:hover{opacity:1;visibility:visible;pointer-events:auto}
 #pet:not(.mini,.moving):is(.over,:focus-within,:hover) #dock button,#dock:hover button{pointer-events:auto}
 #dock button:hover{transform:scale(1.1);box-shadow:0 3px 9px #0d24485a}
 @media(pointer:coarse){#pet:not(.mini,.moving) #dock,#pet:not(.mini,.moving) #dock button{opacity:1;visibility:visible;pointer-events:auto}}
 #pet.vrm[data-behavior=sit]:not(.mini):not(.moving) #hit{clip-path:polygon(50% 17%,68% 21%,81% 32%,87% 52%,84% 66%,74% 79%,86% 96%,53% 98%,50% 91%,44% 98%,14% 96%,24% 78%,14% 68%,13% 53%,17% 37%,25% 26%,40% 19%)}
-#pet.vrm[data-behavior=sit] #dock{top:20%}
+#pet.vrm[data-behavior=sit] #dock{top:min(20%,var(--dock-limit,100%))}
 .sheet{border:1px solid #bfd0ee;box-shadow:0 3px 10px #12386c24;border-radius:18px;padding:14px 15px}
 #prefs .primary{background:#365ed5;color:white}
 #quick{width:min(246px,calc(100vw - 18px));padding:12px}
@@ -104,9 +148,28 @@ input[type=range]{min-width:0;width:125px}
 #shortcuts button:hover{text-decoration:underline}
 #mapping label{justify-content:space-between;margin:8px 0}
 select,#threshold{min-width:0;width:78px;cursor:text}
-#alertPrefs{background:#f5f8ff;padding:6px 10px 8px;border-radius:10px}
-#alertPrefs label{font-size:13px}
-#alertPrefs .caption{font-size:11px}
+#alertPrefs,#pricePrefs{background:#f5f8ff;padding:6px 10px 8px;border-radius:10px}
+#alertPrefs label,#pricePrefs label{font-size:13px}
+#alertPrefs .caption,#pricePrefs .caption{font-size:11px}
+#pricePrefs .link{white-space:nowrap;font-size:12px}
+#priceNotice{
+  position:absolute;left:0;top:0;transform:translate3d(var(--x),var(--y),0);
+  z-index:5;pointer-events:none;display:flex;align-items:center;gap:8px;
+  width:max-content;max-width:calc(100vw - 16px);min-height:42px;padding:5px 17px;
+  border:1px solid #b8e3d9;border-radius:28px;background:#fff;color:#087259;
+  font:650 14px/1.35 var(--xy-family,"Segoe UI","Microsoft YaHei UI",sans-serif);
+  box-shadow:0 3px 12px #132e5224;
+}
+#priceNotice.peak{color:#ac4314;border-color:#f0d4bb}
+#priceFace{width:42px;height:38px;object-fit:contain}
+#priceNotice.peak #priceFace{width:60px}
+@media(max-width:500px){
+  #priceNotice.sample{font-size:12px;min-height:36px;padding:3px 10px;gap:5px}
+  #priceNotice.sample #priceFace{width:36px;height:28px}
+}
+@media (prefers-reduced-motion:no-preference){
+  #priceNotice{animation:sheet-in .24s ease-out}
+}
 #pet.low #wallet:after{content:"";position:absolute;top:-1px;right:0;width:7px;height:7px;background:#ffac30;border:1.5px solid white;border-radius:50%}
 
 /* 鱼尾原画本身就是浮框。只让实心部分和文字接收鼠标，透明处不挡聊天。 */
@@ -116,8 +179,6 @@ select,#threshold{min-width:0;width:78px;cursor:text}
 #think .outline{display:block;position:absolute;inset:0;width:100%;height:100%;user-select:none;-webkit-user-drag:none;pointer-events:none}
 /* Apply the hit mask independently, preserving fine hair at the edges. */
 #think:not([data-shape=bubble])::before{content:"";position:absolute;inset:0;pointer-events:auto;cursor:grab;clip-path:polygon(0 100%,1% 85%,7% 64%,13% 51%,27% 36%,35% 31%,52% 27%,59% 21%,65.5% 13%,65.5% 7%,71% 3%,77% 1.2%,82% 2.5%,85.5% 8%,89% 33%,94.5% 42%,96.5% 53%,95% 59%,90% 63%,84% 70%,82% 69%,82% 82%,67% 80%,66% 66%,57% 61.5%,41% 58%,30% 59%,23% 63%,19% 68%,22% 75%,30% 88%,37% 90%,44% 89%,39% 95%,28% 96%,18% 93%,10% 84%,8% 93%,7% 100%)}
-#think .close{position:absolute;top:10.8%;right:16.2%;height:5.1cqw;width:5.1cqw;border-radius:50%;color:#fff;background:#1c347333;font:600 4.2cqw/1 "Segoe UI",sans-serif;transition:background .12s}
-#think .close:hover,#think .close:focus-visible{background:#1728589c}
 #reading{position:absolute;inset:0;pointer-events:none;cursor:pointer}
 #reading .ink{display:block;width:100%;height:100%;overflow:visible;pointer-events:none;fill:currentColor;font-weight:600;font-size:46px;text-rendering:geometricPrecision}
 #sum,#spent,#rate,#low{position:absolute;pointer-events:auto}
@@ -151,7 +212,7 @@ select,#threshold{min-width:0;width:78px;cursor:text}
 #low a:not([href]){color:#653f38}
 #pet.board:not(.mini):not(.moving) #hit{clip-path:polygon(0 38%,50% 30%,54% 14%,66% 4%,82% 1%,100% 8%,100% 100%,19% 100%,12% 81%,0 72%)}
 #pet.board canvas{transform:none;transform-origin:50% 95%;object-fit:contain}
-#pet.board #dock{top:3%}
+#pet.board #dock{top:min(3%,var(--dock-limit,100%))}
 #prefs label,#sound label{font-size:13px;min-height:32px}
 #prefs .switch button{font-size:12px}
 #prefs .caption{margin:0 0 4px}
@@ -170,6 +231,7 @@ select,#threshold{min-width:0;width:78px;cursor:text}
 #prefs header{margin:0 0 5px}
 #prefNav{display:flex;gap:3px;box-shadow:inset 0 -1px #e1e8f6}
 #prefNav button{flex:1;line-height:33px;font-size:13px;color:#516587;font-weight:550;border-bottom:2px solid transparent}
+#prefNav button:last-child{flex:1.65;white-space:nowrap}
 #prefNav button:hover,#prefNav button[aria-current]{color:#1947c2}
 #prefNav button[aria-current]{font-weight:700;border-color:#355fdb}
 #prefs .prefGroup{padding:10px 0}
@@ -178,6 +240,33 @@ select,#threshold{min-width:0;width:78px;cursor:text}
 #prefs .versionRow{display:flex;align-items:center;justify-content:space-between;gap:6px}
 #prefs .versionRow h3{margin:0}
 #checkUpdate{padding:6px 11px;font-size:13px}
+#newsRow{margin-top:6px;border-top:1px solid #e1e8f6;padding-top:5px}
+#newsRow label{flex:1;cursor:pointer}
+#readNews{font-size:12px;min-height:32px;margin-right:4px}
+#whatsNew{width:min(340px,calc(100vw - 16px));display:flex;flex-direction:column}
+#whatsNew header{flex:none;gap:9px;margin-bottom:8px}
+#whatsNew img{object-fit:contain}
+#whatsNew small{display:block;font-size:12px;font-weight:500;color:#56709d}
+@media(max-width:340px){
+  #whatsNew header{gap:6px}
+  #whatsNew img{width:34px}
+  #whatsNew small{font-size:11px}
+}
+#jumpRecap{font-size:12px;font-weight:600;color:#3059bb;min-height:34px;min-width:76px}
+#jumpRecap:hover{text-decoration:underline}
+#newsBody{position:relative;min-height:70px;max-height:324px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;border-block:1px solid #e1e8f6;font-size:13px;line-height:1.6}
+#newsBody:focus-visible{outline:2px solid #53b4fe;outline-offset:1px}
+#newsBody h3{font-size:14px;color:var(--ink);margin:0;padding:10px 0 0;border-top:1px solid #e1e8f6}
+#newsBody ul{margin:0;padding:8px 7px 12px 17px}
+#newsBody li+li{margin-top:6px}
+#newsBody li::marker{color:var(--blue)}
+#whatsNew .actions{flex:none;margin-bottom:0}
+.danceLink{width:100%;margin-bottom:7px}
+#dances label{font-weight:600;font-size:13px}
+#danceChoice{width:100%;height:36px;padding:5px 8px;cursor:pointer;color:#244587;font:inherit;border:1px solid #cbdcf4;border-radius:9px;background:#f7faff}
+#dances .caption{margin-top:7px;overflow-wrap:anywhere}
+#danceRemove{color:#a34531;background:#fff2ee}
+#dances button:disabled,#danceChoice:disabled{opacity:.55;cursor:wait}
 #upgrade{width:min(294px,calc(100vw - 16px))}
 #upgrade header{margin-bottom:6px}
 #releaseLine{display:flex;align-items:center;gap:12px;min-height:74px}
@@ -188,18 +277,54 @@ select,#threshold{min-width:0;width:78px;cursor:text}
 #upgrade a.action{text-decoration:none;text-align:center;display:grid;place-items:center}
 #upgrade button:disabled,#checkUpdate:disabled{opacity:.65;cursor:progress}
 #prefs h3{color:var(--ink);font-size:14px;margin:2px 0 9px}
+#prefs h3.part{margin:15px 0 5px}
+#prefs .actions .action{min-width:0;min-height:36px;line-height:1.35}
+#looks .actions .action{display:flex;align-items:center;justify-content:center;gap:6px}
+#looks .action :is(svg,img,span){pointer-events:none}
+#looks .action svg{flex:none}
+#miniPreview{object-fit:contain;border-radius:50%;background:white;flex:none}
+#looks .actions #placement{justify-content:flex-start;padding-inline:12px}
+#frameName{margin-left:auto;font-size:12px;font-weight:500;color:#475f91}
+#placement::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(45deg);margin-right:2px}
+#prefs select:focus-visible,#donePopup:focus-visible{outline:2px solid #4164d4;outline-offset:2px}
+@media(max-width:330px){
+  #prefs .actions .action,#position .actions .action{font-size:12px;padding-inline:3px}
+  #looks .actions .action{gap:4px}
+  #artTabs button{padding-inline:2px;font-size:12px}
+}
 #prefs input,#prefs button,#prefs select{scroll-margin-block:92px 16px}
-#prefs #sizes label:not(#syncRow){display:grid;grid-template-columns:6.2em minmax(0,1fr) 3.1em;gap:7px}
+#prefs #sizes label:not(#syncRow,#pinRow){display:grid;grid-template-columns:6.2em minmax(0,1fr) 3.1em;gap:7px}
 #prefs #sizes input[type=range]{width:100%;min-width:0}
 #prefs #sizes output{width:auto;color:#284da8;font-variant-numeric:tabular-nums}
-#prefs #syncRow{color:#304d83;cursor:pointer}
+#prefs #syncRow,#prefs #pinRow{color:#304d83;cursor:pointer}
 #prefs #framePrefs{margin-top:8px}
 #prefs #sizes .switch{margin:0 0 6px}
+#prefs #sizes #desktopPrefs label{display:flex;justify-content:space-between;cursor:pointer}
+#desktopInfo:empty{display:none}
+#desktopInfo{overflow-wrap:anywhere}
+:host([data-desktop]) #prefNav button:last-child{flex:1}
+:host([data-desktop]) #desktopQuit{background:#fff0ee;color:#973d36}
+:host([data-desktop]) #desktopQuit:hover{background:#ffe4de}
 #prefs .actions:last-child{margin-bottom:2px}
 #prefs #looks .strokeSlider{display:grid;grid-template-columns:6.2em minmax(0,1fr) 3.1em;gap:7px}
 #prefs #looks .strokeSlider input{width:100%;min-width:0}
 #prefs #looks .strokeSlider output{width:auto}
 #quick .link{color:#244fb9;font-size:13px;font-weight:600;line-height:26px;padding:0 5px}
+#editDock{display:flex;align-items:center;justify-content:space-between;padding-inline:12px}
+#editDock span{font-size:12px;font-weight:500;color:#475f91}
+#dockRows>div{display:flex;align-items:center;gap:6px;border-bottom:1px solid #edf2fc;padding:5px 0}
+#dockRows label{flex:1;font-size:13px;cursor:pointer}
+#dockRows [data-key=more] label{cursor:default}
+#dockRows button{width:36px;height:34px;border-radius:9px;color:#2754bd;background:#edf3ff;font-size:17px}
+#dockRows button:disabled{opacity:.4;cursor:default}
+#dockRows button:enabled:hover{background:#dce8ff}
+#dockPrefs .actions{margin-bottom:1px}
+@media(max-height:390px){
+  #dockPrefs{padding-block:8px}
+  #dockPrefs header{margin-bottom:4px}
+  #dockRows>div{padding-block:1px}
+  #dockPrefs .actions{margin-block:6px 0}
+}
 #quick .link:hover{text-decoration:underline}
 #quick.editing{width:min(304px,calc(100vw - 18px));padding:14px}
 #quick.editing #favorites button[aria-pressed=true]{background:#315bcc;color:white;border-color:#315bcc}
@@ -221,7 +346,19 @@ select,#threshold{min-width:0;width:78px;cursor:text}
 }
 .action.primary,.action[aria-pressed=true]{background:#365ed5;color:white}
 .action.primary:hover,.action[aria-pressed=true]:hover{background:#234dbd}
-#mapping select,#frameRate{width:150px;font:inherit;font-size:13px;cursor:pointer;color:#244587;border:1px solid #d3dff4;border-radius:9px;padding:6px;background:#f6f9ff}
+#mapping select,#frameRate,#walkPrefs select{width:150px;font:inherit;font-size:13px;cursor:pointer;color:#244587;border:1px solid #d3dff4;border-radius:9px;padding:6px;background:#f6f9ff}
+#walkPrefs{margin:6px 0 7px;padding:6px 0;border-block:1px solid #e1e8f6}
+#walkPrefs select{width:8em}
+.walkRow{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.walkRow label{flex:1}
+#tryWalk{font-size:13px;min-height:32px;min-width:36px}
+#tryWalk:disabled{color:#8996af;cursor:default}
+#walkZone label{display:grid;grid-template-columns:3.6em minmax(0,1fr) 3em;gap:6px}
+#walkZone input{width:100%}
+#walkZone output{color:#284da8;width:auto}
+#walkTrack{height:6px;background:#e1eafa;border-radius:4px;margin:10px 0 5px;position:relative}
+#walkTrack i{position:absolute;inset:0 var(--right) 0 var(--left);border-radius:inherit;background:var(--blue)}
+#prefs #zoneHint{color:#92500b}
 #frameRate{max-width:65%}
 #lockInfo{margin:1px 0 11px;text-align:left!important}
 #lockRow{font-size:13px}
@@ -236,10 +373,13 @@ select,#threshold{min-width:0;width:78px;cursor:text}
 #art .wide{width:100%;margin-top:8px}
 #art button:disabled{opacity:.5}
 #position label{font-size:13px;margin:7px 0}
+#position>label:not(#boardHint){display:grid;grid-template-columns:5.2em minmax(0,1fr) 3.4em;gap:7px}
+#position input[type=range]{width:100%}
+#position output{width:auto}
 #pet.mini[data-icon="solid-icon"] #hit{background-size:cover;border-color:#fbfdff}
 #pet.mini[data-icon="doll"] #hit{background-position:50% 45%;background-size:85% 94%;border-color:#809cea;background-color:#edf5ff}
 #pet.sticker:not(.mini):not(.moving) #hit{clip-path:inset(2% 2% round 18%)}
-#pet.sticker #dock{top:0;left:95%}
+#pet.sticker #dock{top:min(0px,var(--dock-limit,100%));left:95%}
 #pet.sticker.dockLeft #dock{left:auto;right:95%}
 #pet.signOpen{visibility:hidden;pointer-events:none}
 #pet.signOpen #dock{display:none}
@@ -248,16 +388,11 @@ select,#threshold{min-width:0;width:78px;cursor:text}
 #think,#think .outline,#reading{cursor:grab;touch-action:none}
 #think:active,#think .outline:active,#reading:active{cursor:grabbing}
 #think button,#think a{cursor:pointer}
-#think .close{z-index:2}
-/* Keep the artwork unchanged while giving a fingertip some room at low zoom. */
-:host([data-touch]) #panel #think .close::before{
-  content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
-  --tap-size:min(23cqw,calc(32px / var(--wallet-scale,1)));
-  width:max(100%,var(--tap-size));height:max(100%,var(--tap-size));border-radius:50%
-}
+#sum:focus-visible{outline:2px solid var(--accent,#446aea);outline-offset:2px;border-radius:5px}
 #think .flat{display:none}
 #panel.silhouette.nested:has(>#think[data-shape=tide]){z-index:-1}
-#pet:has(+ #panel.silhouette.side:not([hidden]) > #think[data-shape=tide]) #dock{display:none}
+#pet:has(+ #panel.silhouette.side:not([hidden],.pinned) > #think[data-shape=tide]) #dock{display:none}
+#pet.inTunnel~#panel.silhouette.pinned{visibility:hidden;pointer-events:none}
 #think[data-shape=tide]{transform-origin:46% 65%;animation:drift .38s cubic-bezier(.16,.88,.44,1.12)}
 @keyframes drift{from{opacity:0;transform:translateY(12px) rotate(1.5deg) scale(.88)}62%{opacity:1;transform:translateY(-1px) scale(1.016)}to{opacity:1;transform:none}}
 /* The cut in the original hair separates the amount from the reminder. */
@@ -267,6 +402,9 @@ select,#threshold{min-width:0;width:78px;cursor:text}
     radial-gradient(ellipse 14% 26% at 18.8% 56%,#304e8642,transparent 87%);
 }
 #think[data-shape=tide] #sum{left:20%;width:46.666667%;top:25%;height:28%;color:#2b426e;pointer-events:none}
+/* The sloping top edge leaves the empty corner click-through. A failed
+   balance lookup can still be retried directly on the printed amount. */
+#panel #think[data-shape=tide] #sum::before{content:"";position:absolute;inset:0;pointer-events:auto;clip-path:polygon(0 66%,15% 40%,33% 22%,70% 8%,80% 0,100% 0,100% 100%,0 100%)}
 #think[data-shape=tide] #sum:not(.noArt)::after{content:"";position:absolute;left:64.8%;top:12%;width:30%;height:49%;background:var(--face) center bottom / contain no-repeat;pointer-events:none;transform:rotate(-5deg)}
 #think[data-shape=tide].short #sum::after{top:10%;height:42%}
 #think[data-shape=tide] :is(.brand,#caption){font-size:38px;font-weight:650;letter-spacing:0}
@@ -314,7 +452,6 @@ select,#threshold{min-width:0;width:78px;cursor:text}
 #think[data-shape=board]{width:min(var(--card),calc(100vw - 14px),calc((100vh - 58px)*.76667));aspect-ratio:23/30;transform-origin:50% 100%;animation:signIn .35s cubic-bezier(.2,.86,.34,1.12)}
 @keyframes signIn{from{transform:scale(.84);opacity:.25}62%{transform:scale(1.018);opacity:1}to{transform:none;opacity:1}}
 #think[data-shape=board]::before{clip-path:polygon(0 33%,49% 29%,52% 14%,60% 5%,71% 0,100% 0,100% 100%,16% 100%,11% 80%,0 77%)}
-#think[data-shape=board] .close{right:2%;top:8%;background:#19398365;width:7.4cqw;height:7.4cqw;font-size:5.7cqw}
 /* The lower glove covers part of the sheet. Centre on the remaining paper. */
 #think[data-shape=board] #reading{left:13.8%;top:39.2%;width:45%;height:47%;transform:rotate(-12.2deg);font-size:5.3cqw;gap:4.6cqw}
 #think[data-shape=board] #sum .flat{gap:3.5cqw}
@@ -348,7 +485,6 @@ select,#threshold{min-width:0;width:78px;cursor:text}
 :is(#panel,#sizer).boardLeft #think[data-shape=board] .outline,
 :is(#panel,#sizer).boardLeft #think[data-shape=board]::before{transform:scaleX(-1)}
 :is(#panel,#sizer).boardLeft #think[data-shape=board] #reading{left:41.2%;right:auto;transform:rotate(12.2deg)}
-:is(#panel,#sizer).boardLeft #think[data-shape=board] .close{left:2%;right:auto}
 #reading,#reading button,#reading a,#note .puff,#typeDemo,#quotes button{font-family:var(--xy-family,"Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif)}
 #typeDemo{display:grid;text-align:center;padding:12px;background:#eef5ff;border-radius:14px;color:var(--ink);overflow-wrap:anywhere}
 #typeDemo strong{font-size:30px;line-height:1.35;color:#2053cc}
@@ -397,6 +533,13 @@ select,#threshold{min-width:0;width:78px;cursor:text}
 #pet.immersed #hit{scale:.68;transform-origin:50% 100%}
 #pet.immersed.board:has(>canvas[data-cropped]) #hit{transform-origin:100% 100%}
 #pet.immersed.board.left:has(>canvas[data-cropped]) #hit{transform-origin:0 100%}
+
+/* Keep the recall button at its normal slot, including custom dock orders. */
+#pet.avoiding:not(.mini)>canvas,#pet.avoiding~#note{opacity:.13;transition-duration:.12s}
+#pet.avoiding #hit,#pet.avoiding #dock{pointer-events:none!important}
+#pet.avoiding #dock button:not(#more),#pet.avoiding.selectThrough #more{visibility:hidden!important;pointer-events:none!important}
+#pet.avoiding:not(.inTunnel) #dock{opacity:.74;visibility:visible}
+#pet.avoiding:not(.inTunnel,.selectThrough) #dock #more{pointer-events:auto;visibility:visible}
 
 /* Touch layouts share the same art and controls. --xy-room excludes the
    WebView insets and the on-screen keyboard. */
