@@ -7,7 +7,7 @@ import {createHash} from 'node:crypto'
 import {gzipSync,gunzipSync} from 'node:zlib'
 import {archiveFiles,newer,releaseInfo,id,repo,getRelease,getArchive} from '../release.mjs'
 import {createUpdater} from '../updates.mjs'
-import plugin from '../index.mjs'
+import plugin,{hostIdle} from '../index.mjs'
 
 const version='6.15.3',running='6.15.2'
 const read=p=>readFileSync(new URL(p,import.meta.url))
@@ -44,8 +44,95 @@ function fixture(overrides={}){
     state.downloads++
     return new Response(state.archive)
   }
-  return Object.assign(state,{pm,fetcher,...createUpdater({running,root,manager:()=>pm,fetcher,now:()=>state.time})})
+  return Object.assign(state,{pm,fetcher,...createUpdater({running,root,manager:()=>pm,fetcher,now:()=>state.time,idle:()=>state.idle?.()})})
 }
+test('native and desktop automatic updates wait for the entire engine, even outside this chat',()=>{
+  const unread={get messages(){throw Error('should never read messages')}}
+  const agents=['here','other'].map(id=>({id,status:'idle',inbox:{nextTurn:[],nextStep:[]},session:unread}))
+  const jobs=new Map()
+  const ctx={get:key=>({agents:{list:()=>agents},jobs:{list:owner=>jobs.get(owner)||[]}})[key]}
+  assert.equal(hostIdle(ctx),true)
+  agents[1].status='running'
+  assert.equal(hostIdle(ctx),false)
+  agents[1].status='idle'
+  for(const q of Object.values(agents[1].inbox)){
+    q.push({})
+    assert.equal(hostIdle(ctx),false)
+    q.pop()
+  }
+  for(const owner of [undefined,'here','other']){
+    for(const status of ['running','stopping']){
+      jobs.set(owner,[{status}])
+      assert.equal(hostIdle(ctx),false)
+    }
+    jobs.set(owner,[{status:'completed'}])
+    assert.equal(hostIdle(ctx),true)
+  }
+  for(const key of ['jobs','agents']){
+    assert.equal(hostIdle({get:k=>k===key?undefined:ctx.get(k)}),null)
+  }
+  agents[0].status='unknown'
+  assert.equal(hostIdle(ctx),null)
+})
+test('automatic update waits before download and before install, then applies exactly once',async()=>{
+  const f=fixture()
+  const {token,auto}=await f.check()
+  assert.equal(auto,true)
+  const send=stage=>f.install(version,token,stage)
+  assert.equal((await send('prepare')).confirm,true)
+  f.idle=()=>false
+  assert.equal((await send('prepare')).deferred,true)
+  assert.equal(f.downloads,0)
+  f.idle=()=>true
+  assert.equal((await send('apply')).ok,false)
+  assert.equal((await send('unknown')).ok,false)
+  assert.deepEqual(await send('prepare'),{ok:true,prepared:true,version})
+  assert.equal(f.installs,0)
+  f.idle=()=>false
+  assert.equal((await send('apply')).deferred,true)
+  assert.equal(f.installs,0)
+  f.idle=()=>true
+  const responses=await Promise.all([send('apply'),send('apply')])
+  assert.equal(responses.filter(r=>r.ok).length,1)
+  assert.equal(f.downloads,1)
+  assert.equal(f.installs,1)
+  assert.equal((await f.check(true)).available,false)
+})
+test('automatic update rechecks engine after manifest and just before replacement',async()=>{
+  const f=fixture({source:'github:'+repo})
+  const {token,fromGit}=await f.check()
+  assert.equal(fromGit,true)
+  let idle=true
+  f.idle=()=>{const value=idle;idle=false;return value}
+  assert.equal((await f.install(version,token,'prepare')).deferred,true)
+  assert.equal(f.downloads,0)
+  f.idle=()=>true
+  assert((await f.install(version,token,'prepare')).prepared)
+  const list=f.pm.listBundles
+  f.pm.listBundles=async query=>{
+    f.idle=()=>false
+    return list(query)
+  }
+  assert.equal((await f.install(version,token,'apply')).deferred,true)
+  assert.equal(f.installs,0)
+})
+test('automatic updates never commit an abandoned, expired, corrupt or replaced package',async()=>{
+  for(const scenario of ['abandoned','expired','source','corrupt','token','pin','unsupported']){
+    const f=fixture()
+    f.idle=()=>true
+    const {token}=await f.check()
+    if(scenario==='corrupt')f.archive=Buffer.of(0)
+    if(scenario==='pin')f.release={...release,commit:'f'.repeat(40)}
+    const ready=await f.install(version,token,'prepare')
+    if(['pin','corrupt'].includes(scenario))assert.equal(ready.ok,false)
+    else assert.equal(ready.prepared,true)
+    if(scenario==='source')f.row.source='file:/other/plugin.tgz'
+    if(scenario==='expired')f.time+=1800001
+    if(scenario==='unsupported')f.idle=()=>{throw Error('engine disconnected')}
+    if(scenario!=='abandoned')assert.equal((await f.install(version,scenario==='token'?'missing':token,'apply')).ok,false)
+    assert.equal(f.installs,0,scenario)
+  }
+})
 test('only newer stable versions and the exact project identity',()=>{
   assert(newer('6.10.1','6.9.99'))
   for(const v of ['6.15.3','6.14.99','06.20.1','7.0.0-alpha','7.0.0/..','a','',null])assert(!newer(v,version))

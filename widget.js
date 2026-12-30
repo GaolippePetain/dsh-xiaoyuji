@@ -245,6 +245,8 @@ function startFish(host,island){
           '<div id="alerts" class="prefGroup">'+
           '<div id="updatePrefs"><div class="versionRow"><h3>小鱼机 '+buildVersion+'</h3><button class="action" id="checkUpdate">检查更新</button></div>'+
           '<label><span>自动检查更新</span><input id="autoUpdate" type="checkbox" aria-describedby="updateInfo"></label>'+
+          '<label><span>全自动更新</span><input id="autoInstall" type="checkbox" aria-describedby="autoInstallHelp"></label>'+
+          '<div class="caption" id="autoInstallHelp">全自动模式会等任务结束再下载安装。保留设置，Git 安装会转为本地包。</div>'+
           '<div class="caption" id="updateInfo" role="status"></div></div><h3>提醒与声音</h3>'+
           '<div class="actions"><button id="soundSettings" class="action">音效与铃声</button></div>'+
           '<label><span>低余额提醒</span><input id="alertOn" type="checkbox"></label>'+
@@ -307,7 +309,7 @@ function startFish(host,island){
   const defaults={single:'balance',double:'dance',hold:'stretch',right:'quick',rub:'pat'}
   const cfg={x:1,y:1,size:100,cardSize:82,typing:false,typingV2:true,chatty:true,snap:true,mini:false,three:false,board:false,beep:true,volume:46,doneSound:true,lowSound:false,styleThink:true,thinkPet:true,fast:true,autowalk:true,alertOn:true,threshold:5,...defaults}
   Object.assign(cfg,{paper:'thought-frame',rail:true,flip:true,previousTap:'zone',symbols:true,replyMood:false,fontChoice:'',phraseEdits:{},donePopup:'both',skin:'board',miniIcon:'head1',thinkArt:'model',spring:100,shape:'bubble',keep:false,idleChat:true,stickers:true,
-    frameRate:60,faces:{},quickSlots:{},syncChat:true,chatSize:100,autoUpdate:true,updateLater:0,tideX:0,tideY:0,bubbleX:0,bubbleY:0,boardX:0,boardY:0,
+    frameRate:60,faces:{},quickSlots:{},syncChat:true,chatSize:100,autoUpdate:true,autoInstall:false,updateLater:0,tideX:0,tideY:0,bubbleX:0,bubbleY:0,boardX:0,boardY:0,
     bubble67:true,strokeWidth:3,strokeColor:initialStroke,zoomSign:false,immersion:false,thinkSticker:true,thoughtSize:100,signTap:'talk',previousSignTap:'talk',squeezeVolume:-1,finishVolume:-1,lowVolume:-1})
   if(demo) Object.assign(cfg,{x:innerWidth>650 ? .88 : .63,y:.81,size:120,shape:'bubble',cardSize:82})
   if(touch) Object.assign(cfg,{size:75,cardSize:70})
@@ -2028,7 +2030,7 @@ function startFish(host,island){
     }
   }
   const lifetime=new AbortController(),signal=lifetime.signal
-  const updates=updatePanel({$,cfg,signal,show,close,save,
+  const updates=updatePanel({$,cfg,key,signal,show,close,save,
     mode:()=>mode,align:()=>align(panel),busy:()=>thinking||taskRunning||switching||!!pos||!!dragCard,
     mayShow:()=>!mode&&!cfg.mini&&!immersed&&note.hidden&&!container.hidden&&!!data&&!fetching})
   const on=(el,name,fn,capture=false)=>el.addEventListener(name,fn,{signal,capture,passive:true})

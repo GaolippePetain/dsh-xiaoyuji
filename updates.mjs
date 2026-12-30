@@ -28,9 +28,23 @@ async function cachePackage(root,release,bytes){
   return file
 }
 
-export function createUpdater({manager,root,here,fetcher=fetch,running=current,now=Date.now}){
+export function createUpdater({manager,root,here,fetcher=fetch,running=current,now=Date.now,idle=()=>null}){
   const approvals=new Map()
-  let pending,cache,expires=0,changing=false,installed
+  let pending,cache,expires=0,changing=false,installed,staged,expiry
+  function forgetStage(){
+    clearTimeout(expiry)
+    staged=undefined
+  }
+  // An overlay can disappear or the user can switch the preference off
+  // during a download. A prepared package alone never starts installation.
+  function canProceed(){
+    try{
+      const state=idle()
+      if(state===true)return null
+      if(state===false)return {ok:false,deferred:true}
+    }catch{}
+    return {ok:false,confirm:true,message:'当前宿主无法确认任务状态，请在空闲时手动确认更新。'}
+  }
   async function inspect(pm){
     const rows=await pm.listBundles({names:[id]})
     return rows.find(row=>row.name===id&&row.installed)
@@ -47,7 +61,7 @@ export function createUpdater({manager,root,here,fetcher=fetch,running=current,n
           const source=String(row.source||'')
           // HMR's Git updater can unload the old bundle before its second
           // network request. Use the verified local archive for both sources.
-          const fromGit=gitSource.test(source)&&row.update==='git'
+          const fromGit=gitSource.test(source)&&(row.update==='git'||source==='github:'+repo)
           if((fromGit||archiveSource(source))&&typeof pm.installBundle==='function')
             return {method:'manager',source,pm,fromGit}
         }
@@ -75,27 +89,63 @@ export function createUpdater({manager,root,here,fetcher=fetch,running=current,n
       const token=randomBytes(24).toString('hex')
       if(approvals.size>=12)approvals.delete(approvals.keys().next().value)
       approvals.set(token,{release,method,source,until:now()+30*60000})
-      return {...result,method,token,fromGit}
+      return {...result,method,token,fromGit,auto:true}
     }catch{return fail('暂时无法检查更新，请稍后重试。')}
   }
-  async function install(version,token){
-    if(changing)return fail('更新进行中，请稍候。')
+  async function install(version,token,phase=null){
+    if(phase!==null&&phase!=='prepare'&&phase!=='apply')return fail(retry)
+    if(changing)return phase?{ok:false,deferred:true}:fail('更新进行中，请稍候。')
     const approval=approvals.get(token)
     if(!approval||installed||now()>=approval.until||version!==approval.release.version||!newer(version,running))
       return fail(retry)
-    approvals.clear()
+    if(phase){
+      const wait=canProceed()
+      if(wait)return wait
+      if(phase==='apply'&&staged?.approval!==approval)return fail(retry)
+    }else{
+      approvals.clear()
+      forgetStage()
+    }
     changing=true
     let message='暂时无法确认新版本，请稍后重试。'
     try{
-      const release=await getRelease(fetcher)
-      cache=release;expires=now()+86400000
-      if(version!==release.version||release.sha256!==approval.release.sha256||release.commit!==approval.release.commit)
-        return fail(retry)
+      let release=approval.release,bytes
+      if(phase==='apply'){
+        bytes=staged.bytes
+        if(cache?.commit!==release.commit||cache?.sha256!==release.sha256)return fail(retry)
+      }else{
+        cache=await getRelease(fetcher)
+        expires=now()+86400000
+        if(version!==cache.version||cache.sha256!==release.sha256||cache.commit!==release.commit)
+          return fail(retry)
+        if(phase){
+          const wait=canProceed()
+          if(wait)return wait
+        }
+        message='下载或校验失败，未安装新版本。请检查网络后重试。'
+        bytes=phase&&staged?.approval.release.sha256===release.sha256
+          ?staged.bytes:await getArchive(release,fetcher)
+      }
       message='下载或校验失败，未安装新版本。请检查网络后重试。'
-      const bytes=await getArchive(release,fetcher)
       const files=archiveFiles(bytes,release)
+      if(phase==='prepare'){
+        if(now()>=approval.until)return fail(retry)
+        forgetStage()
+        staged={approval,bytes}
+        expiry=setTimeout(forgetStage,approval.until-now())
+        expiry.unref?.()
+        return {ok:true,prepared:true,version}
+      }
       const {method,pm,local,source}=await target()
       if(approval.method!==method||source!==approval.source)return fail('安装来源已变化，请重新检查版本。',true)
+      const file=method==='manager'?await cachePackage(root,release,bytes):null
+      if(phase==='apply'){
+        if(now()>=approval.until||staged?.approval!==approval)return fail(retry)
+        const wait=canProceed()
+        if(wait)return wait
+        approvals.clear()
+        forgetStage()
+      }
       if(method==='local'){
         message='替换失败，请检查本地安装记录与备份。'
         if(!await localUpgrade({...local,version,files}))return fail(retry)
@@ -104,7 +154,6 @@ export function createUpdater({manager,root,here,fetcher=fetch,running=current,n
       }
       message='更新未确认完成，请在插件管理器里检查小鱼机的版本。'
       if(method!=='manager')return fail(retry)
-      const file=await cachePackage(root,release,bytes)
       const result=await pm.installBundle(file,{enabled:true,expected:{name:id,version},requestId:randomBytes(12).toString('hex')})
       if(!['applied','restart-required'].includes(result?.application))return fail(message,true)
       const row=await inspect(pm)

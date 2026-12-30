@@ -6,11 +6,17 @@
 >
 > 小鱼机的角色设定、原画和 3D 模型均来自未腐化 UNROT 老师。**本插件已获老师认可，老师同意将原画、角色台词和原版 VRM 模型随本插件一同发布。** 本次许可仅限本插件，原角色包台词署名 DeepSeek。
 
-**v6.16.2**　·　[电脑安装](#安装口令)　·　[安卓安装](#安卓安装)　·　[三种形态](#三种形态)　·　[查余额](#查余额)　·　[陪你等回复](#陪你等回复)　·　[使用说明](docs/使用说明.md)　·　[素材署名](CREDITS.md)
+**v6.16.3**　·　[电脑安装](#安装口令)　·　[安卓安装](#安卓安装)　·　[三种形态](#三种形态)　·　[查余额](#查余额)　·　[陪你等回复](#陪你等回复)　·　[使用说明](docs/使用说明.md)　·　[素材署名](CREDITS.md)
 
-**电脑和 Android 版 DSH Go 共用一个安装包。** [下载小鱼机 6.16.2（.tgz）](https://raw.githubusercontent.com/GaolippePetain/dsh-xiaoyuji/v6.16.2/downloads/dsh-xiaoyuji-6.16.2.tgz) · 无需安装 Git，保留原文件，无需解压。
+**电脑和 Android 版 DSH Go 共用一个安装包。** [下载小鱼机 6.16.3（.tgz）](https://raw.githubusercontent.com/GaolippePetain/dsh-xiaoyuji/v6.16.3/downloads/dsh-xiaoyuji-6.16.3.tgz) · 无需安装 Git，保留原文件，无需解压。
 
-## 6.16.2 更新
+## 6.16.3 更新
+
+**新增全自动更新，默认关闭。** 电脑和安卓用户都可以在 **··· → 提醒** 里开启。等任务结束后，小鱼机会下载并安装新版。如果安装前又来了任务，会继续等，不会强制重启。本版还修复了桌面端更新后偶尔仍显示旧版本号的问题。
+
+**已安装 6.16.2？** 点 **··· → 提醒 → 检查更新 → 立即更新**。升到 6.16.3 后即可启用全自动更新。更早版本请看[升级说明](#升级说明)。
+
+### 快捷动作和气泡
 
 点 **✦ → 编辑**，先选上方的位置，再选一个动作。六个位置都能换，2D、3D 和静图各自记住一套。感叹号和思考符号单独显示，做动作时镜头保持固定。
 
@@ -18,11 +24,15 @@
 
 ### 以后怎么更新
 
-打开小鱼机 **··· → 提醒 → 检查更新**。电脑和 Android 本机模式共用这个入口。默认每天检查一次。网页模式会等当前任务结束再提示，Android 原生浮层请等任务完成后再点更新。选「稍后」会推迟一天，随时可以手动检查。关闭自动检查后，只有点「检查更新」才会查询。
+打开小鱼机 **··· → 提醒**。电脑和 Android 本机模式都可以设置。
 
-点 **立即更新** 后，小鱼机会重新确认版本，下载并核对安装包。支持的安装方式包括 Harness 管理的固定提交版、导入的本地 `.tgz` 和本项目 Windows 安装器管理的完整副本。无需先卸载。在同一配置、同一界面下保留桌宠位置、快捷动作、气泡、音效和提醒设置。按提示刷新页面或重启应用后生效。
+- **自动检查更新** 默认开启。每天检查一次，发现新版时点「立即更新」才安装。选「稍后」会推迟一天。
+- **全自动更新** 从 6.16.3 起提供，默认关闭。开启后，等本机任务和待处理消息结束，小鱼机会自行下载安装。下载期间收到新任务，会等到再次空闲才安装。关闭自动检查会一并关闭全自动更新。
+- 保持小鱼机所在的聊天页面可见。手机切到后台或浮层被收起后，回到聊天页会继续检查。如果无法确认任务状态，会改为请你手动确认。
 
-通过 Git 口令安装的用户，首次点「立即更新」会切换到本地安装包。后续从小鱼机内更新。想继续使用 Git 固定提交时，关闭提示即可。
+手动确认或启用全自动更新后，小鱼机会重新确认版本，下载并核对安装包。支持的安装方式包括 Harness 管理的固定提交版、导入的本地 `.tgz` 和本项目 Windows 安装器管理的完整副本。无需先卸载。在同一配置、同一界面下保留桌宠位置、快捷动作、气泡、音效和提醒设置。按提示刷新页面或重启应用后生效。
+
+通过 Git 口令安装的用户，首次在插件内更新会切换到本地安装包，包括全自动更新。想继续使用 Git 固定提交时，请保持全自动更新关闭，看到更新提示时选择「稍后」。
 
 检查版本会访问本项目在 GitHub 的公开版本清单，不附带余额、对话或账户密钥。原始文件域名连不上时，会尝试同一仓库的 GitHub 官方 API。两条线路都无法连接时，可在网络恢复后重试。如果宿主不支持直接更新或本地文件经过修改，请先核对安装来源。
 
@@ -30,43 +40,19 @@
 
 ## 安装口令
 
-**电脑端免 Git 安装**　打开 DeepSeek Harness 的 **插件 → 添加插件**，把下面一整行粘进去，点 **安装 → 立即启用**。请保留 # 和后面的完整提交号。这样能跳过 Git 查询，直接下载 6.16.2，仍需能连接 GitHub。
-
-```text
-github:GaolippePetain/dsh-xiaoyuji#6c81eea2d7153aaa5f76710ecd6bd4fb03331b84
-```
-
-**连不上 GitHub？** 可以请朋友把上面的 `.tgz` 发给你。把文件保存在固定位置，在同一个输入框粘贴它在这台电脑上的完整路径，去掉首尾引号。看到 `ERR_PNPM_GIT_RESOLVE_FAILED` 时也可以用这个办法。
-
-<details>
-<summary><b>其他方式 · 让 Harness 助手安装，或使用 Git 短口令</b></summary>
-
-把下面这段发到桌面端对话框。助手需要联网和插件管理权限。
-
-```text
-请在当前 DeepSeek Harness 桌面配置中安装并启用小鱼机 6.16.2。
-用 plugin_manager 的 list_bundles 检查是否已有 dsh-xiaoyuji 或旧版 dsh-xiaoyu。
-如已安装，报告版本和启用状态，不覆盖、不重复安装。
-如未安装，用 install_bundle，设置 enabled 为 true，target 使用下一行的完整地址。
-github:GaolippePetain/dsh-xiaoyuji#6c81eea2d7153aaa5f76710ecd6bd4fb03331b84
-保留其他插件和配置，不批准额外构建脚本。完成后核对版本、启用状态和是否需重启。
-```
-
-电脑有 Git 也可以在「添加插件」使用短口令 `github:GaolippePetain/dsh-xiaoyuji`，跟随仓库主分支。已安装的用户请看[升级说明](#升级说明)。
-
-</details>
+[获取桌面免 Git 安装口令](https://github.com/GaolippePetain/dsh-xiaoyuji#安装口令) · [查看升级说明](#升级说明)
 
 ## 安卓安装
 
 **用对话安装**　连接 DSH Go 的 **Android 本机引擎**，在可用插件管理工具的模式下发送下面这句话，按提示确认。安装后还需手动开启第 3 步的「聊天页浮层」。
 
 ```text
-请在安卓本机用 plugin_manager 安装并启用小鱼机，若已安装先告诉我版本。安装包 https://raw.githubusercontent.com/GaolippePetain/dsh-xiaoyuji/v6.16.2/downloads/dsh-xiaoyuji-6.16.2.tgz
+请在安卓本机用 plugin_manager 安装并启用小鱼机，若已安装先告诉我版本。安装包 https://raw.githubusercontent.com/GaolippePetain/dsh-xiaoyuji/v6.16.3/downloads/dsh-xiaoyuji-6.16.3.tgz
 ```
 
 **从文件安装**　如果助手无法下载或没有插件管理权限，可以手动导入。
 
-1. [下载同一个 .tgz](https://raw.githubusercontent.com/GaolippePetain/dsh-xiaoyuji/v6.16.2/downloads/dsh-xiaoyuji-6.16.2.tgz)，在 DSH Go 连接 **Android 本机引擎**。
+1. [下载同一个 .tgz](https://raw.githubusercontent.com/GaolippePetain/dsh-xiaoyuji/v6.16.3/downloads/dsh-xiaoyuji-6.16.3.tgz)，在 DSH Go 连接 **Android 本机引擎**。
 2. 在 **设置 → 插件 → 已安装 → 从本地导入** 选择该文件，确认包名 `dsh-xiaoyuji` 后安装并启用。若提示重启，请等任务结束后重启引擎。
 3. 打开 **小鱼机 → App 内界面 → 聊天页浮层**，再回到聊天页。轻点查余额，按住拖动，点 **✦** 做动作，点 **···** 换形态。
 
@@ -179,7 +165,7 @@ github:GaolippePetain/dsh-xiaoyuji#6c81eea2d7153aaa5f76710ecd6bd4fb03331b84
 
 ## 升级说明
 
-已装 6.16.2 的用户，后续可在小鱼机内[检查更新](#以后怎么更新)。从 6.15.3 及更早版本升级，请先保存新版安装包，再通过原安装入口手动换一次。旧包名为 dsh-xiaoyu 的用户请避免同时启用两份。手动换包前建议记下个性化设置，别清除应用数据。
+已装 6.16.2 或更高版本的用户，可直接在小鱼机内[检查更新](#以后怎么更新)。从 6.15.3 及更早版本升级，请先保存新版安装包，再通过原安装入口手动换一次。旧包名为 dsh-xiaoyu 的用户请避免同时启用两份。手动换包前建议记下个性化设置，别清除应用数据。
 
 [Harness 插件安装说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/publish.md) · [插件管理器](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/client/ui-plugin-manager/README.zh.md)
 

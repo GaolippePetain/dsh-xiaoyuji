@@ -3,6 +3,7 @@ import {join,dirname} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {createUpdater} from './updates.mjs'
 import {readFile,open} from 'node:fs/promises'
+import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {browserCode,gallery} from './browser.mjs'
 import {observe,dayOf} from './ledger.mjs'
@@ -64,6 +65,30 @@ function allowed(req,method='GET') {
   return !h.origin || ['dsh-app://app','http://'+h.host,'https://'+h.host].includes(h.origin)
 }
 
+// DSH Go's native chat overlay cannot see the web composer's task state.
+// Read only status and queue lengths across the current engine, including
+// other chats, subagents, pending approvals and detached background jobs.
+export function hostIdle(ctx){
+  try{
+    const live=ctx.get('agents').list()
+    const jobs=ctx.get('jobs')
+    if(!Array.isArray(live)||typeof jobs?.list!=='function')return null
+    for(const agent of live){
+      if(agent.status==='running'||agent.phase?.kind==='maintenance')return false
+      if(agent.status!=='idle'||typeof agent.id!=='string'||!agent.id||
+        !Array.isArray(agent.inbox?.nextTurn)||!Array.isArray(agent.inbox?.nextStep))return null
+      if(agent.inbox.nextTurn.length||agent.inbox.nextStep.length)return false
+    }
+    for(const owner of [undefined,...live.map(a=>a.id)]){
+      const rows=jobs.list(owner)
+      if(!Array.isArray(rows))return null
+      if(rows.some(row=>row.status==='running'||row.status==='stopping'))return false
+      if(rows.some(row=>!['completed','killed','failed'].includes(row.status)))return null
+    }
+    return true
+  }catch{return null}
+}
+
 export default {
   name:'dsh-xiaoyuji',
   apply(root) {
@@ -114,7 +139,10 @@ export default {
         if(!gallery.includes(id))throw Error('Unknown illustration')
         return readFile(new URL('assets/'+id+'.png',import.meta.url))
       })
-      const updater=createUpdater({manager:()=>ctx.get?.('pluginManager'),root:dirname(dir),here:dirname(fileURLToPath(import.meta.url))})
+      // A hot reload may reuse an unchanged dependency from the previous bundle.
+      const running=JSON.parse(readFileSync(new URL('package.json',import.meta.url),'utf8')).version
+      const updater=createUpdater({manager:()=>ctx.get?.('pluginManager'),root:dirname(dir),here:dirname(fileURLToPath(import.meta.url)),
+        running,idle:()=>hostIdle(ctx)})
       handlers.push(server.register({kind:'exact',path:'/dsh-xiaoyu/update',auth:'required',async handler(req,res,peer){
         try{
           const post=req.method==='POST'
@@ -123,7 +151,7 @@ export default {
              !allowed(req,post?'POST':'GET')||(post&&!req.headers.origin))return respond(res,403)
           const params=new URL(req.url,'http://localhost').searchParams
           const result=post
-            ?await updater.install(params.get('version'),req.headers['x-xiaoyu-update'])
+            ?await updater.install(params.get('version'),req.headers['x-xiaoyu-update'],params.get('auto'))
             :await updater.check(params.get('manual')==='1')
           respond(res,200,JSON.stringify(result),'application/json')
         }catch{respond(res,500)}
