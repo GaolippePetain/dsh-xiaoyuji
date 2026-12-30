@@ -40,7 +40,31 @@
 
 ## 安装口令
 
-[获取桌面免 Git 安装口令](https://github.com/GaolippePetain/dsh-xiaoyuji#安装口令) · [查看升级说明](#升级说明)
+**电脑端免 Git 安装**　打开 DeepSeek Harness 的 **插件 → 添加插件**，把下面一整行粘进去，点 **安装 → 立即启用**。请保留 # 和后面的完整提交号。这样能跳过 Git 查询，直接下载 6.16.3，仍需能连接 GitHub。
+
+```text
+github:GaolippePetain/dsh-xiaoyuji#5d04fbaf08a5d8b68d75dc021995ecf7435c7d39
+```
+
+**连不上 GitHub？** 可以请朋友把上面的 `.tgz` 发给你。把文件保存在固定位置，在同一个输入框粘贴它在这台电脑上的完整路径，去掉首尾引号。看到 `ERR_PNPM_GIT_RESOLVE_FAILED` 时也可以用这个办法。
+
+<details>
+<summary><b>其他方式 · 让 Harness 助手安装，或使用 Git 短口令</b></summary>
+
+把下面这段发到桌面端对话框。助手需要联网和插件管理权限。
+
+```text
+请在当前 DeepSeek Harness 桌面配置中安装并启用小鱼机 6.16.3。
+用 plugin_manager 的 list_bundles 检查是否已有 dsh-xiaoyuji 或旧版 dsh-xiaoyu。
+如已安装，报告版本和启用状态，不覆盖、不重复安装。
+如未安装，用 install_bundle，设置 enabled 为 true，target 使用下一行的完整地址。
+github:GaolippePetain/dsh-xiaoyuji#5d04fbaf08a5d8b68d75dc021995ecf7435c7d39
+保留其他插件和配置，不批准额外构建脚本。完成后核对版本、启用状态和是否需重启。
+```
+
+电脑有 Git 也可以在「添加插件」使用短口令 `github:GaolippePetain/dsh-xiaoyuji`，跟随仓库主分支。已安装的用户请看[升级说明](#升级说明)。
+
+</details>
 
 ## 安卓安装
 
